@@ -1,4 +1,4 @@
-import {uiLocale,bindTranslation,setLocale} from './i18n';
+import {uiLocale,bindTranslation,setLocale,t} from './i18n';
 import {clearStoredEdits,CustomiseSession,customiseChrome,editsKey,placementState,saveCustomise,sessionStore,storedEdits,storeEdits} from './customise-mode';
 import {CARD_KEYS,customiseRooms,type ApplianceKey,isDefaultOverviewOrder,overviewHidden,overviewOrder,withoutHidden,type CardKey,type CustomiseConfig,type Room} from './customise';
 import { lens } from './lens';
@@ -37,10 +37,10 @@ export class FlatwhiteHomeCard extends HTMLElement {
   private climateControls = new ClimateControls(
     () => this.data,
     () => { if(this.climateSection && this.data) this.climateSection.data = this.data; },
-    message => { this.nodes.error.textContent = message; this.nodes.error.hidden = false; },
+    message => { setText(this.nodes.error, message); this.nodes.error.hidden = false; },
   );
   static getStubConfig(){return {};}
-  setConfig(config:HomeConfig){if(config.car&&(typeof config.car.device!=='string'||!config.car.device.trim()))throw new Error('car.device must be a Home Assistant device ID');if(config.effects&&config.effects!=='reduced')throw new Error('effects must be "reduced" when set');setPhotoBase(config.photos);this.selectedCar='';this.selectedCameras={};this.userConfig={...config};this.config=this.resolve(this.live());this.selectedMedia=this.config.media?.[0]?.entity||'';this.revision='';this.build();this.update();}
+  setConfig(config:HomeConfig){if(config.car&&(typeof config.car.device!=='string'||!config.car.device.trim()))throw new Error(t('car.device must be a Home Assistant device ID'));if(config.effects&&config.effects!=='reduced')throw new Error(t('effects must be "reduced" when set'));setPhotoBase(config.photos);this.selectedCar='';this.selectedCameras={};this.userConfig={...config};this.config=this.resolve(this.live());this.selectedMedia=this.config.media?.[0]?.entity||'';this.revision='';this.build();this.update();}
   /** Home Assistant sets these on cards in the card editor's preview and while the dashboard is being edited: no Customise there. */
   set preview(value:boolean){if(this.inPreview===!!value)return;this.inPreview=!!value;this.build();this.update()}
   get preview(){return this.inPreview}
@@ -189,7 +189,7 @@ export class FlatwhiteHomeCard extends HTMLElement {
   private roomActivity(id:string){const out:string[]=[];const st=(e?:string)=>e?this.entity(e)?.state:undefined;
     for(const m of this.config.media||[]){if(m.room!==id)continue;const s=st(m.entity);if(s==='playing')out.push(`${m.name.replace(/^Living room /,'')} playing`);else if(/tv/i.test(m.entity)&&s&&!['off','unavailable','unknown','standby'].includes(s))out.push('TV on');}
     for(const l of this.config.lights||[])if(l.room===id&&l.door&&st(l.door)==='on')out.push('Door open');
-    for(const c of this.config.climate||[])if(c.room===id){const s=st(c.entity);if(s&&s!=='off'&&validState(s))out.push(`${c.name} ${climateStatus(this.entity(c.entity)).toLowerCase()}`);}
+    for(const c of this.config.climate||[])if(c.room===id){const s=st(c.entity);if(s&&s!=='off'&&validState(s))out.push(`${c.name} ${t(climateStatus(this.entity(c.entity))).toLowerCase()}`);}
     if(id===this.place('coffee')||id===this.place('dishwasher')){if(id===this.place('coffee')&&st(this.config.coffee?.entity)==='on')out.push('Coffee on');const d=id===this.place('dishwasher')?this.dishPrefix():undefined;const op=d?st(`sensor.${d}_operation_state`):undefined;if(op==='run')out.push('Dishwasher running');else if(op==='finished')out.push('Dishwasher finished');}
     {const pp=this.config.printer?.prefix;if(pp&&id===this.place('printer')){const ps=st(`sensor.${pp}_print_status`);const pr=Number(st(`sensor.${pp}_print_progress`));if(ps==='running')out.push(Number.isFinite(pr)?`Printing ${Math.round(pr)}%`:'Printing');else if(ps==='pause')out.push('Print paused');}}
     if(id===this.place('vacuum')){const v=st(this.config.vacuum);if(v&&['cleaning','returning','paused','error'].includes(v))out.push(v==='cleaning'?'Vacuum cleaning':v==='returning'?'Vacuum heading home':v==='paused'?'Vacuum paused':'Vacuum needs help');}
