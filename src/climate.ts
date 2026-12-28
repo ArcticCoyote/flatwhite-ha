@@ -186,7 +186,7 @@ export class ClimateSection {
       const now = el('div', 'climate-now');
       const modes = el('div', 'climate-modes');
       modes.setAttribute('role', 'group');
-      setAttr(modes, 'aria-label', `${name} mode`);
+      setAttr(modes, 'aria-label', `Mode for ${name}`);
       const modeButtons = MODES.map(([mode, name, glyph]) => {
         const control = button(name, glyph, () => controls.mode(entity, mode), 'climate-mode');
         modes.append(control);

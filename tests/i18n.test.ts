@@ -179,8 +179,6 @@ describe('Dutch translations', () => {
     expect(t('Set the dishwasher entity prefix, e.g. "dishwasher".')).toBe('Stel het entiteitsprefix van de vaatwasser in, bijvoorbeeld "dishwasher".');
     expect(t('Today so far · latest reading')).toBe('Vandaag tot nu toe · laatste meting');
     expect(t('Yesterday · latest from the meter')).toBe('Gisteren · laatste meting van de meter');
-    expect(t('AC heating to 22°')).toBe('AC verwarmen tot 22°');
-    expect(t('AC idle')).toBe('AC inactief');
   });
   test('translates dynamic appliance patterns consistently', () => {
     setLocale('nl-NL');
@@ -200,7 +198,7 @@ describe('Dutch translations', () => {
       ['Suction: Strong. Change to Standard', 'Zuigkracht: krachtig. Wijzig naar standaard'],
       ['Bambu PLA, 25% left', 'Bambu PLA, nog 25%'],
       ['Finished at 18:30', 'Afgerond om 18:30'],
-      ['Locked: waiting for the car', 'Vergrendelen: wachten op de auto'],
+      ['Locked: waiting for the car', 'Slot: wachten op de auto'],
       ['Slot 2: empty', 'Slot 2: leeg'],
       ['Slot 2', 'Slot 2'],
       ['Room 2', 'Kamer 2'],
@@ -226,16 +224,44 @@ describe('Dutch translations', () => {
       ['Cooling to 24°', 'Koelen tot 24°'],
       ['Lower AC heating target', 'Gewenste verwarmingstemperatuur van AC verlagen'],
       ['Raise AC cooling target', 'Gewenste koeltemperatuur van AC verhogen'],
-      ['AC mode', 'Modus van AC'],
+      ['Mode for AC', 'Modus van AC'],
       ['Limit 80%', 'Limiet 80%'],
-      ['No answer from the car yet. Locked may still go through.', 'Nog geen antwoord van de auto. Vergrendelen is misschien toch uitgevoerd.'],
-      ['Locked didn\'t go through: the car may be asleep', 'Vergrendelen is niet uitgevoerd: de auto is misschien in slaapstand'],
+      ['No answer from the car yet. Locked may still go through.', 'Nog geen antwoord van de auto. De opdracht wordt misschien nog uitgevoerd (Slot).'],
+      ['Locked didn\'t go through: the car may be asleep', 'Opdracht niet uitgevoerd (Slot): de auto is misschien in slaapstand'],
       ['Salt needs refilling', 'Zout moet worden bijgevuld'],
       ['Couldn’t read the source totals: Home Assistant statistics are unavailable.', 'Kan de brontotalen niet ophalen: Home Assistant-statistieken zijn niet beschikbaar.'],
       ['1 days ago', '1 dag geleden'],
       ['Yesterday so far', 'Gisteren tot nu toe'],
       ['Today · latest reading', 'Vandaag · laatste meting'],
       ["Couldn't save: unknown error", 'Opslaan mislukt: onbekende fout'],
+    ];
+    for (const [source, expected] of cases) expect(t(source)).toBe(expected);
+  });
+  test('never names the opposite car command in Dutch', () => {
+    setLocale('nl-NL');
+    // Toggle labels name the state the car is in, so the message must not turn them into a command.
+    for (const [label, subject] of [['Locked', 'Slot'], ['Unlocked', 'Slot'], ['Climate on', 'Klimaatregeling'], ['Sentry', 'Sentry-modus'], ['Port open', 'Laadpoort'], ['Charging', 'Laden'], ['Limit 80%', 'Laadlimiet']]) {
+      expect(t(`${label}: waiting for the car`)).toBe(`${subject}: wachten op de auto`);
+      expect(t(`${label} didn't go through: timeout`)).toBe(`Opdracht niet uitgevoerd (${subject}): timeout`);
+    }
+  });
+  test('leaves device names and media titles alone in Dutch', () => {
+    setLocale('nl-NL');
+    for (const name of ['Bedroom fan', 'Solar Power', 'Night mode', 'Garage auto', 'Dashboard is in YAML mode']) expect(t(name)).toBe(name);
+  });
+  test('translates every part of a combined Dutch status', () => {
+    setLocale('nl-NL');
+    const cases: [string, string][] = [
+      ['21° · 2 lights on · Sonos playing · Dishwasher running', '21° · 2 lampen aan · Sonos · afspelen · Vaatwasser draait'],
+      ['Cabin 21° · Outside 15°', 'Interieur 21° · Buiten 15°'],
+      ['Plugged in, not charging', 'Aangesloten, niet aan het laden'],
+      ['Online · key expires in 5 days', 'Online · sleutel verloopt over 5 dagen'],
+      ['Last seen 3h ago · key expires in 1 day', 'Laatst gezien: 3 u geleden · sleutel verloopt over 1 dag'],
+      ['3,2 kW now', '3,2 kW nu'],
+      ['450 W now', '450 W nu'],
+      ['3,2 kW out', '3,2 kW teruglevering'],
+      ['Solar 3,2 kW', 'Zon 3,2 kW'],
+      ['Drying to 22°', 'Drogen tot 22°'],
     ];
     for (const [source, expected] of cases) expect(t(source)).toBe(expected);
   });

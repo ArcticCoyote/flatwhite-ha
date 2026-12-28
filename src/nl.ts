@@ -244,8 +244,8 @@ export const extraDutch: Record<string, string> = {
   'Discharging': 'Ontladen',
   'Dishwasher starts later': 'Vaatwasser start later',
   'Driving': 'Rijden',
-  'Dry': 'Droogen',
-  'Drying': 'Droogen',
+  'Dry': 'Drogen',
+  'Drying': 'Drogen',
   'EV charger': 'Laadpaal',
   'Eco 50°': 'Eco 50°',
   'Empty': 'Leeg',
@@ -295,6 +295,8 @@ export const extraDutch: Record<string, string> = {
   'Needs attention': 'Vraagt aandacht',
   'Not available': 'Niet beschikbaar',
   'Not plugged in': 'Niet aangesloten',
+  'Plugged in, not charging': 'Aangesloten, niet aan het laden',
+  'Charged': 'Volgeladen',
   'Not reporting': 'Geen gegevens',
   'Nozzle': 'Nozzle',
   'OK': 'OK',
@@ -457,17 +459,14 @@ function dutchColour(value: string): string {
   const key = ({cream:'Cream',black:'Black',white:'White',red:'Red',blue:'Blue (2026)',satin:'Satin metal (Micra)',grey:'Grey (Mini)',brushed:'Brushed stainless',stainless:'Stainless steel','light-blue':'Light blue',yellow:'Yellow'} as Record<string,string>)[value] || value.charAt(0).toUpperCase() + value.slice(1);
   return lowerFirst(extraDutch[key] || value);
 }
-function dutchCarAction(value: string): string {
-  const actions: Record<string, string> = {
-    Lock:'Vergrendelen', Locked:'Vergrendelen', Unlocked:'Ontgrendelen',
-    Climate:'Klimaatregeling aanzetten', 'Climate on':'Klimaatregeling aanzetten',
-    Sentry:'Sentry-modus aanzetten', 'Sentry on':'Sentry-modus aanzetten',
-    'Port open':'Laadpoort openen', 'Charge port':'Laadpoort openen', Frunk:'Frunk openen',
-    Flash:'Lichten laten knipperen', Wake:'Auto wakker maken', Charging:'Laden starten', Charge:'Laden starten',
+// Car toggles are labelled with the state they are in and the tap does the opposite,
+// so messages name the control and never the command.
+function dutchCarControl(value: string): string {
+  const controls: Record<string, string> = {
+    Lock:'Slot', Locked:'Slot', Unlocked:'Slot', Climate:'Klimaatregeling', 'Climate on':'Klimaatregeling',
+    Sentry:'Sentry-modus', 'Port open':'Laadpoort', 'Charge port':'Laadpoort', Charging:'Laden', Charge:'Laden',
   };
-  if (actions[value]) return actions[value];
-  if (/^Limit \d+%$/.test(value)) return 'Laadlimiet instellen';
-  return dutchValue(value);
+  return controls[value] ?? (/^Limit \d+%$/.test(value) ? 'Laadlimiet' : dutchValue(value));
 }
 function dutchEvents(value: string): string {
   const words = value.split(/, | and /).map(word => {
@@ -478,6 +477,17 @@ function dutchEvents(value: string): string {
   return words.length > 1 ? `${words.slice(0, -1).join(', ')} en ${words[words.length - 1]}` : words[0];
 }
 
+// Messages whose own wording contains the " · " separator.
+const combinedPatterns: typeof patterns = [
+  [/^(.+) so far · (.+)$/, (_, date, end) => `${dutchValue(date)} tot nu toe · ${end === 'latest reading' ? 'laatste meting' : 'laatste meting van de meter'}`],
+  [/^(.+) · latest (reading|from the meter)$/, (_, date, kind) => `${dutchValue(date)} · laatste meting${kind === 'from the meter' ? ' van de meter' : ''}`],
+  [/^Last (\d+) days · (.+)$/, (_, n, value) => `Afgelopen ${n} dagen · ${value}`],
+  [/^Speed test · (.+)$/, (_, value) => `Snelheidstest · ${value}`],
+  [/^Temperature · (.+)$/, (_, value) => `Temperatuur · ${value}`],
+  [/^(\d.*) left · done at (.+)$/, (_, time, at) => `${dutchDuration(time)} resterend · klaar om ${at}`],
+  [/^(.+) blocked in 24h · (.+)$/, (_, a, b) => `${a} geblokkeerd in 24 uur · ${b}`],
+  [/^(.+) · energy totals$/, (_, date) => `${date} · energietotalen`],
+];
 const patterns: [RegExp, (...parts: string[]) => string][] = [
   [/^Good (morning|afternoon|evening)(, .+)?\.$/, (_, period, name) => `${({morning:'Goedemorgen',afternoon:'Goedemiddag',evening:'Goedenavond'} as Record<string,string>)[period]}${name || ''}.`],
   [/^(\d+) (?:light is|lights are) on$/, (_, n) => `${n} ${n === '1' ? 'lamp brandt' : 'lampen branden'}`],
@@ -509,13 +519,11 @@ const patterns: [RegExp, (...parts: string[]) => string][] = [
   [/^(.+) brightness$/, (_, name) => `Helderheid van ${name}`],
   [/^Weather: (.+), (.+)$/, (_, temp, condition) => `Weer: ${temp}, ${extraDutch[condition] || condition}`],
   [/^(night|day|peak) (\S+)$/, (_, band, value) => `${({night:'nacht',day:'dag',peak:'piek'} as Record<string,string>)[band]} ${value}`],
-  [/^(.+) so far · (.+)$/, (_, date, end) => `${dutchValue(date)} tot nu toe · ${end === 'latest reading' ? 'laatste meting' : 'laatste meting van de meter'}`],
-  [/^(.+) · latest (reading|from the meter)$/, (_, date, kind) => `${dutchValue(date)} · laatste meting${kind === 'from the meter' ? ' van de meter' : ''}`],
   [/^(.+) so far$/, (_, date) => `${dutchValue(date)} tot nu toe`],
   [/^Now (-?\d.*)$/, (_, value) => `Nu ${value}`],
   [/^(\d+(?:\.\d+)?)% loss$/, (_, value) => `${value}% verlies`],
-  [/^(\d+(?:\.\d+)?) (k?W) now$/, (_, n, unit) => `${n} ${unit} nu`],
-  [/^Last (\d+) days · (.+)$/, (_, n, value) => `Afgelopen ${n} dagen · ${value}`],
+  [/^([\d.,]+ k?W) now$/, (_, value) => `${value} nu`],
+  [/^([\d.,]+ k?W) out$/, (_, value) => `${value} teruglevering`],
   [/^About the same as the previous (\d+) days$/, (_, n) => `Ongeveer evenveel als in de ${n} dagen ervoor`],
   [/^(\d+)% (below|above) the previous (\d+) days$/, (_, n, dir, days) => `${n}% ${dir === 'below' ? 'minder' : 'meer'} dan in de ${days} dagen ervoor`],
   [/^About your usual (.+) kWh$/, (_, n) => `Ongeveer je normale verbruik van ${n} kWh`],
@@ -528,28 +536,23 @@ const patterns: [RegExp, (...parts: string[]) => string][] = [
   [/^(\d+)h ago$/, (_, n) => `${n} u geleden`],
   [/^(\d+) days ago$/, (_, n) => `${n} ${n === '1' ? 'dag' : 'dagen'} geleden`],
   [/^(\d+) of (\d+) online$/, (_, a, b) => `${a} van ${b} online`],
-  [/^Speed test · (.+)$/, (_, value) => `Snelheidstest · ${value}`],
-  [/^ · key expires in (\d+) days?$/, (_, n) => ` · sleutel verloopt over ${n} ${n === '1' ? 'dag' : 'dagen'}`],
+  [/^key expires in (\d+) days?$/, (_, n) => `sleutel verloopt over ${n} ${n === '1' ? 'dag' : 'dagen'}`],
   [/^Couldn't read the meter: (.+) $/, (_, value) => `Kan de meterstanden niet ophalen: ${value} `],
-  [/^(\d+) (k?W) now$/, (_, n, unit) => `${n} ${unit} nu`],
   [/^(.+) didn't respond: (.+)$/, (_, device, error) => `${({The:'Het apparaat','The camera':'De camera','The vacuum':'De stofzuiger','The dishwasher':'De vaatwasser','The printer':'De 3D-printer','The TV':'De tv'} as Record<string,string>)[device] || device} reageerde niet: ${error === 'try again' ? 'probeer opnieuw' : error}`],
   [/^Backdrop: (.+)$/, (_, name) => `Achtergrond: ${extraDutch[name] || name}`],
   [/^Printing (\d+%)$/, (_, n) => `Afdrukken · ${n}`],
   [/^Battery (\d+%)$/, (_, n) => `Batterij · ${n}`],
-  [/^Charging · (\d+%)$/, (_, n) => `Laden · ${n}`],
   [/^Leave empty to use “(.+)”\.$/, (_, name) => `Laat leeg om “${name}” te gebruiken.`],
   [/^Coffee ready in (.+)$/, (_, time) => `Koffie klaar over ${time}`],
   [/^Ready in (.+)$/, (_, time) => `Klaar over ${time}`],
-  [/^Temperature · (.+)$/, (_, value) => `Temperatuur · ${value}`],
   [/^Steam level (.+)$/, (_, value) => `Stoomniveau ${value}`],
   [/^La Marzocco (.+) in (.+)$/, (_, model, colour) => `La Marzocco ${model} in ${dutchColour(colour)}`],
   [/^(coffee|steam|water): (.+)$/, (_, key, status) => `${({coffee:'Koffie',steam:'Stoom',water:'Water'} as Record<string,string>)[key]}: ${dutchLower(status)}`],
   [/^(.+): (.+)\. Change to (.+)$/, (_, key, value, next) => `${dutchValue(key)}: ${dutchLower(value)}. Wijzig naar ${dutchLower(next)}`],
   [/^(.+), (\d+)% left$/, (_, name, n) => `${name}, nog ${n}%`],
-  [/^(\d.*) left · done at (.+)$/, (_, time, at) => `${dutchDuration(time)} resterend · klaar om ${at}`],
   [/^(\d.*) left$/, (_, time) => `${dutchDuration(time)} resterend`],
   [/^Finished at (.+)$/, (_, time) => `Afgerond om ${time}`],
-  [/^(.+): waiting for the car$/, (_, action) => `${dutchCarAction(action)}: wachten op de auto`],
+  [/^(.+): waiting for the car$/, (_, action) => `${dutchCarControl(action)}: wachten op de auto`],
   [/^Layer (\d+) of (\d+)$/, (_, a, b) => `Laag ${a} van ${b}`],
   [/^Slot (\d+): empty$/, (_, n) => `Slot ${n}: leeg`],
   [/^Slot (\d+)$/, (_, n) => `Slot ${n}`],
@@ -562,38 +565,34 @@ const patterns: [RegExp, (...parts: string[]) => string][] = [
   [/^Outside (-?\d.*)$/, (_, value) => `Buiten ${value}`],
   [/^Charge limit (.+)$/, (_, value) => `Laadlimiet ${value}`],
   [/^full at (.+)$/, (_, value) => `vol om ${value}`],
-  [/^Charged((?: · .*)*)$/, (_, value) => `Volgeladen${value.replace('limit', 'limiet')}`],
-  [/^Plugged in, not charging((?: · .*)*)$/, (_, value) => `Aangesloten, niet aan het laden${value.replace('limit', 'limiet')}`],
-  [/^Not plugged in((?: · .*)*)$/, (_, value) => `Niet aangesloten${value.replace('limit', 'limiet')}`],
+  [/^limit (\d+%)$/, (_, value) => `limiet ${value}`],
   [/^as of (.+)$/, (_, value) => `stand van ${value}`],
   [/^(\d+)d ago$/, (_, n) => `${n} d geleden`],
   [/^Last seen (.+)$/, (_, value) => `Laatst gezien: ${dutchValue(value)}`],
   [/^Last update (.+)$/, (_, value) => `Laatste update: ${dutchValue(value)}`],
-  [/^(.+) blocked in 24h · (.+)$/, (_, a, b) => `${a} geblokkeerd in 24 uur · ${b}`],
   [/^(-?\d+(?:\.\d+)?°) now$/, (_, value) => `${value} nu`],
   [/^Solar to battery (.+)$/, (_, value) => `Zon naar batterij: ${value}`],
   [/^Solar to home (.+)$/, (_, value) => `Zon naar huis: ${value}`],
-  [/^Solar (.+)$/, (_, value) => `Zon ${value}`],
+  [/^Solar ([\d.,]+ k?W)$/, (_, value) => `Zon ${value}`],
   [/^Car charging (.+)$/, (_, value) => `Auto laadt ${value}`],
   [/^(\d+)% battery$/, (_, n) => `Batterij · ${n}%`],
   [/^(\d+)% done$/, (_, n) => `${n}% voltooid`],
   [/^(.+) detected$/, (_, events) => `${dutchEvents(events)} gedetecteerd`],
-  [/^(Heating|Cooling|Heat|Cool|Drying|Dry|Fan|Auto) to (.+)$/, (_, verb, target) => `${({Heating:'Verwarmen',Cooling:'Koelen',Heat:'Verwarmen',Cool:'Koelen',Drying:'Droogen',Dry:'Droogen',Fan:'Ventileren',Auto:'Auto'} as Record<string,string>)[verb]} tot ${target}`],
+  [/^(Heating|Cooling|Heat|Cool|Drying|Dry|Fan|Auto) to (.+)$/, (_, verb, target) => `${({Heating:'Verwarmen',Cooling:'Koelen',Heat:'Verwarmen',Cool:'Koelen',Drying:'Drogen',Dry:'Drogen',Fan:'Ventileren',Auto:'Auto'} as Record<string,string>)[verb]} tot ${target}`],
   [/^Lower (.+) (temperature|heating target|cooling target)$/, (_, name, description) => `${({temperature:'Temperatuur','heating target':'Gewenste verwarmingstemperatuur','cooling target':'Gewenste koeltemperatuur'} as Record<string,string>)[description]} van ${name} verlagen`],
   [/^Raise (.+) (temperature|heating target|cooling target)$/, (_, name, description) => `${({temperature:'Temperatuur','heating target':'Gewenste verwarmingstemperatuur','cooling target':'Gewenste koeltemperatuur'} as Record<string,string>)[description]} van ${name} verhogen`],
-  [/^(.+) mode$/, (_, name) => `Modus van ${name}`],
+  [/^Mode for (.+)$/, (_, name) => `Modus van ${name}`],
   [/^Limit (\d+)%$/, (_, n) => `Limiet ${n}%`],
   [/^(\d+)%, limit (\d+)%$/, (_, level, limit) => `${level}%, limiet ${limit}%`],
-  [/^No answer from the car yet\. (.+) may still go through\.$/, (_, action) => `Nog geen antwoord van de auto. ${dutchCarAction(action)} is misschien toch uitgevoerd.`],
-  [/^(.+) didn't go through: (.+)$/, (_, action, error) => `${dutchCarAction(action)} is niet uitgevoerd: ${error === 'the car may be asleep' ? 'de auto is misschien in slaapstand' : error}`],
+  [/^No answer from the car yet\. (.+) may still go through\.$/, (_, action) => `Nog geen antwoord van de auto. De opdracht wordt misschien nog uitgevoerd (${dutchCarControl(action)}).`],
+  [/^(.+) didn't go through: (.+)$/, (_, action, error) => `Opdracht niet uitgevoerd (${dutchCarControl(action)}): ${error === 'the car may be asleep' ? 'de auto is misschien in slaapstand' : error}`],
   [/^(.+) needs refilling$/, (_, name) => `${dutchValue(name)} moet worden bijgevuld`],
-  [/^(.+) · energy totals$/, (_, date) => `${date} · energietotalen`],
   [/^Couldn[’']t read the source totals: (.+)$/, (_, error) => `Kan de brontotalen niet ophalen: ${dutchValue(error)}`],
-  [/^(.+) (heating|cooling|heat|cool|drying|dry|fan|auto|idle)(?: to (.+))?$/, (_, name, verb, target) => `${name} ${({heating:'verwarmen',cooling:'koelen',heat:'verwarmen',cool:'koelen',drying:'droogen',dry:'droogen',fan:'ventileren',auto:'auto',idle:'inactief'} as Record<string,string>)[verb]}${target ? ` tot ${target}` : ''}`],
 ];
 
 export function translateDutchPattern(value: string): string | undefined {
-  for (const [pattern, render] of patterns) {
+  // Any other combined status ("21° · 2 lights on") is translated part by part, by toDutch.
+  for (const [pattern, render] of value.includes(' · ') ? combinedPatterns : patterns) {
     const match = value.match(pattern);
     if (match) return render(...match);
   }
