@@ -73,3 +73,8 @@ h2 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -.02em; }
   .tailscale { grid-column: 2; grid-row: 2 / span 2; }
 }
 @container (max-width: 360px) { .devices { grid-template-columns: minmax(0, 1fr); } }
+
+.unifi { grid-column: 1 / -1; min-width: 0; }
+.unifi .devices { max-height: 260px; overflow-y: auto; }
+.uni-info { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; }
+.uni-info .device-sub { white-space: normal; overflow-wrap: anywhere; }

@@ -1,3 +1,4 @@
+import { uniFiDevices, type UniFiDevice } from './unifi';
 import { uiLocale, bindTranslation, t as translate, setLocale } from './i18n';
 import { speedtestReading } from './speedtest';
 import { el, icon, moreInfo, setText, type Hass, type Entity } from './types';
@@ -6,7 +7,7 @@ import glass from './glass.css' with { type: 'text' };
 
 /**
  * Network card: is the internet up (Ping), how fast is it (Speedtest.net), and which devices are on
- * Tailscale (Tailscale integration). Every part is optional and hides when its entities are missing.
+ * Tailscale or UniFi Network. Every part is optional and hides when its entities are missing.
  */
 export interface NetworkDevice {
   /** Tailscale entity prefix, e.g. "lg_oled_c5" for sensor.lg_oled_c5_last_seen. */
@@ -26,6 +27,8 @@ export interface NetworkConfig {
   /** TechnitiumDNS integration prefix (its server name), e.g. "home_dns" for switch.home_dns_enable_ad_blocking. */
   dns?: string;
   devices?: NetworkDevice[];
+  /** Auto-discover UniFi Network, disable it, or select entity IDs. */
+  unifi?: boolean | string[];
 }
 
 const ONLINE_MS = 5 * 60 * 1000;
@@ -45,6 +48,8 @@ export class FlatwhiteNetworkCard extends HTMLElement {
   private data?: Hass;
   private nodes: Record<string, HTMLElement> = {};
   private rows: { device: NetworkDevice; row: HTMLElement; sub: HTMLElement; dot: HTMLElement }[] = [];
+  private uniRows: { device: UniFiDevice; row: HTMLElement; name: HTMLElement; sub: HTMLElement; dot: HTMLElement }[] = [];
+  private registry?: Hass['entities'];
   private tick?: ReturnType<typeof setInterval>;
   private testing = 0;
   private busy = false;
@@ -169,7 +174,17 @@ export class FlatwhiteNetworkCard extends HTMLElement {
     ts.append(tsHead, list);
     this.nodes.tailscale = ts;
 
-    card.append(head, speed, dns, ts);
+    const uni = el('section', 'unifi');
+    const heading = el('div', 'section-head');
+    this.nodes.uniCount = el('span', 'muted');
+    heading.append(el('span', '', 'UniFi'), this.nodes.uniCount);
+    this.nodes.uniList = el('ul', 'devices');
+    uni.append(heading, this.nodes.uniList);
+    this.nodes.uni = uni;
+    uni.hidden = true;
+    this.registry = undefined;
+    this.uniRows = [];
+    card.append(head, speed, dns, ts, uni);
     this.root.replaceChildren(style, card);
     this.applyAppearance();
   }
@@ -189,6 +204,72 @@ export class FlatwhiteNetworkCard extends HTMLElement {
     this.update();
     try { await this.data.callService('homeassistant', 'update_entity', { entity_id: `sensor.${this.config.speedtest}_download` }); } catch { /* ignore */ }
     setTimeout(() => { this.testing = 0; this.update(); }, 60000);
+  }
+
+  private updateUniFi(hass: Hass) {
+    const n = this.nodes;
+    const selection = this.config.unifi;
+    if (selection === false) return;
+    if (this.registry !== hass.entities) {
+      this.registry = hass.entities;
+      const ids = Array.isArray(selection) ? selection : Object.keys(hass.entities ?? {});
+      this.uniRows = uniFiDevices(hass, ids).map(device => {
+        const row = el('li', 'device');
+        const button = el('button', 'uni-info') as HTMLButtonElement;
+        button.type = 'button';
+        button.addEventListener('click', () => moreInfo(this, button.value));
+        const name = el('span', 'device-name');
+        const sub = el('span', 'device-sub');
+        const text = el('span', 'device-text');
+        const dot = el('span', 'dot');
+        text.append(name, sub);
+        button.append(text, dot);
+        row.append(button);
+        return {device, row, name, sub, dot};
+      });
+      n.uniList.replaceChildren(...this.uniRows.map(r => r.row));
+    }
+
+    let shown = 0, online = 0, known = 0;
+    for (const {device, row, name, sub, dot} of this.uniRows) {
+      const tracker = this.s(device.tracker);
+      const status = this.s(device.device_state);
+      const entities = Object.values(device).map(id => this.s(id)).filter((e): e is Entity => !!e);
+      row.hidden = !entities.length;
+      if (row.hidden) continue;
+      shown++;
+      const primary = tracker ?? status ?? entities[0];
+      const info = hass.devices?.[hass.entities?.[primary.entity_id]?.device_id];
+      const friendly = primary.attributes.friendly_name;
+      setText(name, (device.wlan_clients && friendly) || info?.name_by_user || info?.name || friendly || primary.entity_id);
+      const button = row.firstElementChild as HTMLButtonElement;
+      if (button.value !== primary.entity_id) button.value = primary.entity_id;
+      const valid = (e?: Entity): e is Entity => !!e && !['unknown', 'unavailable'].includes(e.state);
+      const state = valid(status) ? status.state : tracker?.state;
+      const on = state === 'connected' || state === 'home';
+      const off = state === 'disconnected' || state === 'not_home';
+      if (on || off) known++;
+      if (on) online++;
+      const label = on ? 'Online' : off ? 'Offline' :
+        state && !['unknown','unavailable'].includes(state) ? state.replaceAll('_', ' ') : 'Unavailable';
+      const details: string[] = [];
+      if (on && tracker?.state === 'home') {
+        const a = tracker.attributes;
+        if (a.ip_address || a.ip) details.push(a.ip_address || a.ip);
+        if (a.essid) details.push(a.essid);
+      }
+      for (const [id, prefix] of [[device.device_clients || device.wlan_clients, ''], [device.device_cpu_utilization, 'CPU '], [device.device_memory_utilization, 'RAM ']]) {
+        const e = this.s(id);
+        if (e && valid(e)) details.push(prefix ? prefix + e.state + '%' : e.state + (e.state === '1' ? ' client' : ' clients'));
+      }
+      if ((!on && (status || tracker)) || !details.length) details.unshift(translate(label));
+      setText(sub, details.join(' · '));
+      dot.hidden = !tracker && !status;
+      bindTranslation(dot, label, 'title');
+      row.classList.toggle('on', on);
+    }
+    n.uni.hidden = !shown;
+    setText(n.uniCount, known ? online + '/' + known + ' ' + translate('Online') : String(shown));
   }
 
   private update() {
@@ -246,6 +327,8 @@ export class FlatwhiteNetworkCard extends HTMLElement {
       n.pause.hidden = !on || !this.s(`button.${dp}_disable_ad_blocking_for_5_minutes`);
       (n.pause as HTMLButtonElement).disabled = this.busy;
     }
+
+    this.updateUniFi(this.data);
 
     // Tailscale.
     let online = 0, shown = 0;

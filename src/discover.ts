@@ -1,3 +1,4 @@
+import { uniFiEntities } from './unifi';
 import type {Hass} from './types';
 import {discoverCameras,type ResolvedCameraConfig} from './camera-discovery';
 import {energyFromPreferences,type EnergySettings} from './energy-sources';
@@ -22,7 +23,7 @@ export interface CarSelection {device:string;charger?:string;chargers?:Record<st
 export interface Discovered {
   weather?:string;coffee?:{entity:string};rooms?:Room[];lights?:Light[];media?:Media[];tv?:string;
   tesla?:TeslaConfig;vacuum?:string;printer?:{prefix:string;name?:string};dishwasher?:string;
-  network?:{ping?:string;speedtest?:string;dns?:string;devices?:{prefix:string;name?:string;icon?:string}[]};
+  network?:import('./network').NetworkConfig;
   energy?:EnergySettings;
   camera?:ResolvedCameraConfig|ResolvedCameraConfig[];
   placement?:Partial<Record<Card,string>>;
@@ -161,14 +162,14 @@ function run(hass:Hass,exclude:Set<string>,car?:CarSelection,options:DiscoverOpt
   const dish=find('sensor','_operation_state',['home_connect'],isDish);
   if(dish){out.dishwasher=dish;place('dishwasher',dish);}
 
-  // Network: shown when there is at least an internet check or a speed test.
+  const unifi=uniFiEntities(hass,ids);
   const ping=ids.find(id=>id.startsWith('binary_sensor.')&&platform(id)==='ping'&&/^binary_sensor\.\d/.test(id))||ids.find(id=>id.startsWith('binary_sensor.')&&platform(id)==='ping');
   const speed=find('sensor','_download',['speedtestdotnet'],id=>platform(id)==='speedtestdotnet'||id.startsWith('sensor.speedtest'));
   const dns=find('switch','_enable_ad_blocking',['technitiumdns']);
-  if(ping||speed){
+  if(ping||speed||unifi.length){
     const devs=ids.filter(id=>platform(id)==='tailscale'&&prefixOf(id,'binary_sensor','_client')!==undefined).map(id=>{const d=device(id);return {prefix:prefixOf(id,'binary_sensor','_client')!,name:d?.name_by_user||d?.name||undefined};});
-    out.network={ping,speedtest:speed?prefixOf(speed,'sensor','_download'):undefined,dns:dns?prefixOf(dns,'switch','_enable_ad_blocking'):undefined,devices:devs.length?devs:undefined};
-    place('network',ping||speed);
+    out.network={unifi,ping,speedtest:speed?prefixOf(speed,'sensor','_download'):undefined,dns:dns?prefixOf(dns,'switch','_enable_ad_blocking'):undefined,devices:devs.length?devs:undefined};
+    place('network',ping||speed||unifi[0]);
   }
   // Camera: a Tapo camera (tapo_control) first, for its controls; otherwise any camera, for the live view.
   // Cameras on a device another card already shows are left out: a robot vacuum's map, a 3D printer's chamber camera.

@@ -81,7 +81,8 @@ Flatwhite is the opposite trade:
 - Works with meters that report a day late (ESB Networks in Ireland: see [Irish smart meters](#irish-smart-meters-esb-networks)) and adds a live kW reading when you have a power sensor.
 
 **Network**
-- Internet status and latency, the last speed test with a **Run test** button, Technitium ad blocking with **Pause 5 min**, and your Tailscale devices.
+- Internet status and latency, the last speed test with a **Run test** button, Technitium ad blocking with **Pause 5 min**, UniFi Network and Tailscale devices.
+- UniFi Network alone can show the card. Enable client and device tracking in Home Assistant for presence, IP and Wi-Fi name. Enable the relevant diagnostic sensors for device state, CPU, memory and client counts. Tap a row for entity details. The dashboard can display local IP addresses and SSIDs.
 
 **How it feels**
 - Controls answer the moment you touch them, and sliders drive the device while you drag.
@@ -197,7 +198,7 @@ With no options at all, Flatwhite reads your Home Assistant setup:
 | 3D printer | Bambu Lab (`sensor.…_print_status`). |
 | Dishwasher | Home Connect, when the appliance is a dishwasher. |
 | Camera | Tapo: Cameras Control first (its floodlight and speaker stay out of Lights and Listening), otherwise any `camera.*`. |
-| Network | Ping and Speedtest.net, plus TechnitiumDNS and Tailscale devices when you have them. |
+| Network | Ping and Speedtest.net, plus TechnitiumDNS, UniFi Network and Tailscale devices when you have them. |
 | Electricity | The grid consumption (and its cost) you chose in **Settings → Energy**. |
 
 Each appliance also appears on the room page of the area its device is in. So the easiest way to tidy things up is in Home Assistant itself: give devices an area, hide entities you don't want, and rename things there.
@@ -274,6 +275,7 @@ network:
   ping: binary_sensor.1_1_1_1   # Ping integration (enable its round-trip and packet-loss sensors)
   speedtest: speedtest          # Speedtest.net prefix: sensor.speedtest_download etc.
   dns: home_dns                 # TechnitiumDNS server name: switch.home_dns_enable_ad_blocking etc.
+  unifi: true                   # Auto-detect UniFi Network, false to hide, or a list of entity IDs
   devices:                      # Tailscale integration entity prefixes
     - { prefix: my_server, name: Server, icon: mdi:server, role: Exit node · DNS }
     - { prefix: my_iphone, name: iPhone, icon: mdi:cellphone }

@@ -426,6 +426,45 @@ describe('Appliance cards: an identical update changes no DOM node', async () =>
       ent('select.dw_selected_program', 'eco_50', { options: ['eco_50', 'auto_2', 'quick_45'] }),
     ])).toBe(0);
   });
+  test('UniFi works without Ping, groups sensors and updates alongside Tailscale', async () => {
+    const { discover } = await import('../src/discover');
+    const { FlatwhiteNetworkCard } = await import('../src/network');
+    const hass = {
+      states: Object.fromEntries([
+        ent('device_tracker.phone', 'home', { ip_address: '192.0.2.1', essid: 'Guest' }),
+        ent('sensor.etat', 'connected'), ent('sensor.charge', '32'),
+        ent('device_tracker.other', 'home'), ent('device_tracker.hidden', 'home'),
+        ent('binary_sensor.work_client', 'off'), ent('sensor.work_last_seen', new Date().toISOString()),
+      ]),
+      entities: {
+        'device_tracker.phone': {platform:'unifi', device_id:'phone'},
+        'sensor.etat': {platform:'unifi', device_id:'ap', translation_key:'device_state'},
+        'sensor.charge': {platform:'unifi', device_id:'ap', translation_key:'device_cpu_utilization'},
+        'device_tracker.other': {platform:'mobile_app'},
+        'device_tracker.hidden': {platform:'unifi', hidden_by:'user'},
+        'binary_sensor.work_client': {platform:'tailscale'},
+      },
+      devices: {ap:{name_by_user:'Office AP'}}, callService: async () => undefined,
+    };
+    expect(discover(hass, ['device_tracker.phone','sensor.etat','sensor.charge']).network).toBeUndefined();
+    const card = mount<any>(FlatwhiteNetworkCard);
+    card.setConfig(discover(hass).network);
+    card.hass = hass;
+    const root = card.shadowRoot;
+    expect(root.querySelector('.tailscale').hidden).toBe(false);
+    expect(root.querySelectorAll('.unifi .device.on')).toHaveLength(2);
+    const list = root.querySelector('.unifi .devices');
+    expect(list.textContent).toContain('Office AP');
+    expect(list.textContent).toContain('CPU 32%');
+    expect(list.textContent).toContain('192.0.2.1 · Guest');
+    hass.states['device_tracker.phone'].state = 'not_home';
+    hass.states['sensor.etat'].state = 'unavailable';
+    card.hass = hass;
+    expect(list.textContent).not.toContain('Guest');
+    expect(list.querySelectorAll('.on')).toHaveLength(0);
+    card.setConfig({unifi:false});
+    expect(root.querySelector('.unifi').hidden).toBe(true);
+  });
   test('Network', async () => {
     const { FlatwhiteNetworkCard } = await import('../src/network');
     expect(await identical(FlatwhiteNetworkCard, { ping: 'binary_sensor.one', speedtest: 'speedtest', dns: 'home_dns', devices: [{ prefix: 'laptop', name: 'Laptop' }] }, [

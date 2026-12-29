@@ -80,6 +80,8 @@ export class FlatwhiteHomeCard extends HTMLElement {
     // Never leave an old prefix or battery glance pointing at a different car.
     if(user.car){merged.tesla=found.tesla;merged.car_battery=undefined;merged.car_charging=undefined;}
     for(const [k,v] of Object.entries(found))if(v!==undefined&&(merged as any)[k]===undefined)(merged as any)[k]=v;
+    if(user.network && user.discover!==false && (user.network.unifi===undefined || user.network.unifi===true))
+      merged.network={...user.network,unifi:discovered.network?.unifi ?? []};
     if(discovered.energy&&user.discover!==false){merged.energy={...discovered.energy,...user.energy,flow:user.energy?.flow};if(user.energy?.statistic&&user.energy.statistic!==discovered.energy.statistic)merged.energy.sources={...discovered.energy.sources,grid:[user.energy.statistic]};}
     if(user.camera&&user.discover!==false){
       const configured=this.normalizeCameras(user.camera);const first=Array.isArray(configured)?configured[0]:configured;
