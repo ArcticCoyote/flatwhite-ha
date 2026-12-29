@@ -1,6 +1,6 @@
 export const extraDutch: Record<string, string> = {
   'Covers': 'Zonwering',
-  'All up': 'Alles op',
+  'All up': 'Alles omhoog',
   'All down': 'Alles neer',
   'Open': 'Open',
   'Closed': 'Dicht',
