@@ -248,6 +248,7 @@ calendars:                      # which calendars to show, in this order
   - calendar.family
   - { entity: calendar.work, name: Work }
 calendar_days: 7                # how many days ahead, today included
+# calendar_layout: card         # one column the width of a card, for example beside the weather (see customise.overview.order)
 climate:                        # air conditioners: power, Heat / Cool / Auto and the target
   - { entity: climate.bedroom_ac, name: AC, room: bedroom }
 temperatures:                   # a thermometer per room, shown in Rooms and on the room page
