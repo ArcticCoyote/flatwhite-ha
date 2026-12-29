@@ -284,6 +284,22 @@ h2 { font-size: 20px; letter-spacing: -.022em; font-weight: 650; margin: 0; }
 .calendar-note { margin: 0; font-size: 14px; color: var(--muted); }
 .calendar-days + .calendar-note { margin-top: 14px; }
 
+/* ---------- Waste ---------- */
+.bento > .waste-section { order: 5; grid-column: 1 / -1; }
+.waste-card { min-height: 0; padding: 14px; }
+.waste-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 6px 12px; }
+.waste-row { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; min-height: 60px; padding: 8px 14px 8px 8px; border: 0; border-radius: 20px; text-align: left; color: var(--fg); background: transparent; }
+.waste-row.soon { background: var(--raised); box-shadow: inset 0 0 0 1px var(--rim-low); }
+@media (hover: hover) { .waste-row:hover { background: var(--well-hover); } }
+.waste-picture { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; overflow: hidden; color: var(--muted); background: var(--well); }
+.waste-picture img { width: 100%; height: 100%; object-fit: cover; }
+.waste-what { display: grid; gap: 2px; min-width: 0; }
+.waste-name { font-size: 15px; font-weight: 600; line-height: 1.25; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.waste-date { font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.waste-when { margin-left: auto; white-space: nowrap; font-size: 14px; font-weight: 600; color: var(--muted); }
+.waste-row.soon .waste-when { padding: 6px 12px; border-radius: 999px; color: var(--active-fg); background: var(--active); }
+.waste-note { margin: 6px; font-size: 14px; color: var(--muted); }
+
 /* ---------- Glances, empty, errors ---------- */
 .glances { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
 .glance { display: flex; align-items: center; gap: 12px; text-align: left; color: var(--fg); padding: 16px 18px; border-radius: 26px; min-width: 0; }
