@@ -5,7 +5,7 @@ import glass from './glass.css' with { type: 'text' };
 import { photo as photoUrl, bindPhoto } from './photos';
 
 /**
- * Robot vacuum card (Dreame / Mova via the dreame_vacuum integration):
+ * Robot vacuum card (Dreame / Mova and Roborock maps):
  * live map, status and battery, room picking for targeted cleans,
  * start / pause / dock and the cleaning mode.
  * Companion entities are derived from the vacuum's object id.
@@ -14,6 +14,7 @@ export interface VacuumConfig {
   type?: string;
   entity: string;
   name?: string;
+  map?: string;
 }
 
 interface Room { id: number; name: string; icon?: string }
@@ -241,9 +242,51 @@ export class FlatwhiteVacuumCard extends HTMLElement {
   private mapRooms: MapRoom[] = [];
   private calib?: Calibration;
 
+  private mapRegistry?: Hass['entities'];
+  private mapDevice?: string;
+  private mapIds: string[] = [];
+  private floorId?: string;
+
+  private resolveMap(hass: Hass): Entity | undefined {
+    const { states, entities } = hass;
+    if (this.config.map) return states[this.config.map];
+    const device = entities?.[this.config.entity]?.device_id;
+    // Roborock exposes one image per floor. Cache only the registry lookup,
+    // since the active floor and signed picture URLs can change independently.
+    if (entities !== this.mapRegistry || device !== this.mapDevice) {
+      this.mapRegistry = entities;
+      this.mapDevice = device;
+      this.mapIds = [];
+      this.floorId = undefined;
+      if (device && entities) {
+        for (const [id, entry] of Object.entries(entities)) {
+          if (entry.device_id !== device || entry.disabled_by) continue;
+          if (id.startsWith('image.') && entry.platform === 'roborock') this.mapIds.push(id);
+          if (id.startsWith('select.') && entry.translation_key === 'selected_map') this.floorId = id;
+        }
+      }
+    }
+    const floor = states[this.floorId ?? '']?.state.trim().toLowerCase();
+    const images = this.mapIds.map(id => states[id]).filter(e => e?.attributes.entity_picture && e.state !== 'unavailable');
+    if (floor && !['unknown', 'unavailable'].includes(floor)) {
+      const match = images.find(e => {
+        const name = String(e.attributes.friendly_name ?? '').trim().toLowerCase();
+        return name === floor || name.endsWith(' ' + floor);
+      });
+      if (match) return match;
+    }
+    const latest = images.sort((a, b) => (Date.parse(b.state) || 0) - (Date.parse(a.state) || 0))[0];
+    if (latest) return latest;
+    for (const id of [`camera.${this.object}_map`, `image.${this.object}_map`]) {
+      const owner = entities?.[id]?.device_id;
+      if (device && owner && device !== owner) continue;
+      if (states[id]?.attributes.entity_picture) return states[id];
+    }
+    return undefined;
+  }
+
   /** Rooms from the map camera (bounds and centre in vacuum coordinates), joined with names from the vacuum. */
-  private readMapRooms(rooms: Room[]) {
-    const cam = this.data?.states[`camera.${this.object}_map`];
+  private readMapRooms(rooms: Room[], cam?: Entity) {
     const raw = cam?.attributes.rooms as Record<string, { room_id: number; name?: string; icon?: string; x: number; y: number; x0: number; y0: number; x1: number; y1: number }> | undefined;
     this.calib = calibration(cam?.attributes.calibration_points);
     const names = new Map(rooms.map((r) => [r.id, r]));
@@ -299,8 +342,8 @@ export class FlatwhiteVacuumCard extends HTMLElement {
     this.update();
   }
 
-  private renderRooms(rooms: Room[], current: string, locked: boolean) {
-    this.readMapRooms(rooms);
+  private renderRooms(rooms: Room[], current: string, locked: boolean, cam?: Entity) {
+    this.readMapRooms(rooms, cam);
     const list = this.mapRooms.length && this.calib ? this.mapRooms : [];
     const ids = new Set(list.map((r) => r.id));
     for (const [id, pin] of this.roomChips) if (!ids.has(id)) { pin.remove(); this.roomChips.delete(id); }
@@ -347,7 +390,7 @@ export class FlatwhiteVacuumCard extends HTMLElement {
     n.battery.hidden = !Number.isFinite(battery);
 
     // Map: the camera's signed URL changes with every new frame; only reload when it does.
-    const cam = this.data.states[`camera.${this.object}_map`];
+    const cam = this.resolveMap(this.data);
     const pic: string = cam?.attributes.entity_picture ?? '';
     const src = !pic ? '' : pic.startsWith('data:') ? pic : `${pic}${pic.includes('?') ? '&' : '?'}t=${encodeURIComponent(cam!.state)}`;
     if (src !== this.mapSrc) { this.mapSrc = src; (n.map as HTMLImageElement).src = src || ''; }
@@ -361,7 +404,7 @@ export class FlatwhiteVacuumCard extends HTMLElement {
     n.progress.hidden = !bits.length;
 
     const rooms = parseRooms(vac?.attributes.rooms);
-    this.renderRooms(rooms, current, running || this.busy);
+    this.renderRooms(rooms, current, running || this.busy, cam);
     const picked = rooms.filter((r) => this.selected.has(r.id)).map((r) => r.name);
     setText(n.roomsHint, picked.length ? picked.join(', ') : this.mapRooms.length ? 'Tap rooms on the map to clean just those' : '');
     n.clear.hidden = !picked.length;

@@ -482,6 +482,44 @@ describe('Appliance cards: an identical update changes no DOM node', async () =>
       ent('switch.car_sentry_mode', 'off'), ent('device_tracker.car_location', 'home'), ent('sensor.car_inside_temperature', '18'), ent('sensor.car_outside_temperature', '6'),
     ])).toBe(0);
   });
+  test('Roborock maps follow the active floor, signed URL and device', async () => {
+    const { FlatwhiteVacuumCard } = await import('../src/vacuum');
+    const card = mount<any>(FlatwhiteVacuumCard);
+    card.setConfig({entity:'vacuum.robo'});
+    const robot = {device_id:'robot', platform:'roborock'};
+    const hass = {
+      entities: {
+        'vacuum.robo':robot, 'image.renamed':robot, 'image.floor':robot,
+        'image.other':{...robot,device_id:'other'},
+        'select.level':{...robot,translation_key:'selected_map'},
+      },
+      states: Object.fromEntries([
+        ent('vacuum.robo','docked'), ent('select.level','RDC'),
+        ent('image.other','2026-03-01',{friendly_name:'Other RDC',entity_picture:'/other'}),
+        ent('image.renamed','2026-01-01',{friendly_name:'Robot RDC',entity_picture:'/down?token=a'}),
+        ent('image.floor','2026-02-01',{friendly_name:'Robot Étage',entity_picture:'/up'}),
+        ent('camera.robo_map','idle',{entity_picture:'/legacy'}),
+      ]),
+      callService: async () => undefined,
+    };
+    card.hass = hass;
+    const src = () => card.shadowRoot.querySelector('.map img').getAttribute('src');
+    expect(src()).toContain('/down?token=a&');
+    hass.states['image.renamed'].attributes.entity_picture = '/down?token=b';
+    card.hass = hass;
+    expect(src()).toContain('/down?token=b&');
+    hass.states['select.level'].state = 'Étage';
+    card.hass = hass;
+    expect(src()).toContain('/up?');
+    hass.states['select.level'].state = 'unknown';
+    card.hass = hass;
+    expect(src()).toContain('/up?');
+    card.setConfig({entity:'vacuum.robo',map:'image.renamed'});
+    expect(src()).toContain('/down?');
+    card.setConfig({entity:'vacuum.robo'});
+    card.hass = {...hass,entities:{}};
+    expect(src()).toContain('/legacy?');
+  });
   test('Vacuum', async () => {
     const { FlatwhiteVacuumCard } = await import('../src/vacuum');
     expect(await identical(FlatwhiteVacuumCard, { entity: 'vacuum.robo' }, [
