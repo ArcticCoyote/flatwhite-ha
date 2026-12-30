@@ -317,6 +317,20 @@ describe('Home card: an identical update changes no DOM node', async () => {
     await card.leaveCustomise(true);
     expect(card.roomCameras().map(c=>c.entity)).toEqual(['camera.garden']);
   });
+  test('active climate controls stay on the overview without activity pills', async () => {
+    const card = mount<any>(FlatwhiteHomeCard);
+    const hass = makeHass();
+    const entity = 'climate.kitchen';
+    hass.states[entity] = ent(entity, 'cool', { hvac_action: 'cooling', temperature: 21 });
+    card.setConfig({...config, climate: [{entity, room:'kitchen', name:'Kitchen AC'}]});
+    document.body.append(card);
+    card.hass = hass;
+    await settle();
+    const root = card.shadowRoot;
+    expect(root.querySelector('.climate-tile')).not.toBeNull();
+    expect(root.querySelector('.activity[data-key^="climate-"]')).toBeNull();
+    expect(root.querySelector('.activity')).not.toBeNull();
+  });
   test('overview', async () => {
     const { card, hass, root } = await setup();
     expect(root.querySelectorAll('.room-row').length).toBe(2);
