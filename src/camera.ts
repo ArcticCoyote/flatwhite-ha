@@ -1,6 +1,6 @@
 import { t as translate, setLocale } from './i18n';
 import { el, icon, connected, emitError, setChildren, setText, setAttr, moreInfo, type Hass, type Entity } from './types';
-import { normalizeCamera, type ResolvedCameraConfig } from './camera-discovery';
+import { protectEvent, normalizeCamera, type ResolvedCameraConfig } from './camera-discovery';
 import css from './camera.css' with { type: 'text' };
 import glass from './glass.css' with { type: 'text' };
 
@@ -61,13 +61,15 @@ function rememberSensitivity(entity: string, option: string) {
 /** Which of the camera's event sensors are on, as a short phrase ("Person", "Motion and pet"). */
 export function cameraEvents(hass: Hass, config?: CameraConfig) {
   const on = (config?.events ?? []).filter((id) => hass.states[id]?.state === 'on');
-  const kind = (id: string) => {
+  const kind = (id: string): string => {
+    const event = protectEvent(hass, id);
+    if (event !== undefined) return event;
     const e = hass.states[id];
     const text = `${id} ${e?.attributes.device_class ?? ''}`.toLowerCase();
     return /person|people|human/.test(text) ? 'person' : /pet|dog|cat|animal/.test(text) ? 'pet' : /vehicle|car/.test(text) ? 'vehicle' : 'motion';
   };
   const order = ['person', 'pet', 'vehicle', 'motion'];
-  let words = [...new Set(on.map(kind))].sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  let words = [...new Set(on.map(kind).filter(Boolean))].sort((a, b) => order.indexOf(a) - order.indexOf(b));
   // A person or pet is also motion: name the more specific thing only.
   if (words.length > 1) words = words.filter((w) => w !== 'motion');
   if (!words.length) return '';

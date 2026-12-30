@@ -2,6 +2,27 @@ import type { Hass } from './types';
 import type { CameraConfig } from './camera';
 
 export type ResolvedCameraConfig = CameraConfig & { entity: string };
+// Protect exposes both enabled settings (detections_person) and live events
+// (person_detected) as binary sensors. Entity IDs may be translated or renamed.
+export function protectEvent(hass: Hass, id: string) {
+  const entry = hass.entities?.[id];
+  if (entry?.platform !== 'unifiprotect') return undefined;
+  if (!id.startsWith('binary_sensor.') || entry.entity_category === 'diagnostic') return '';
+  switch (entry.translation_key) {
+    case 'person_detected': return 'person';
+    case 'animal_detected': return 'pet';
+    case 'vehicle_detected': return 'vehicle';
+    case 'object_detected': return 'motion';
+    default:
+      if (entry.translation_key) return '';
+      if (hass.states[id]?.attributes.device_class === 'motion') return 'motion';
+      if (/_person_detected$/.test(id)) return 'person';
+      if (/_animal_detected$/.test(id)) return 'pet';
+      if (/_vehicle_detected$/.test(id)) return 'vehicle';
+      return '';
+  }
+}
+
 /** Resolve shorthand using registry device relationships, never another camera's controls. */
 export function normalizeCamera(hass: Hass | undefined, input: CameraConfig): ResolvedCameraConfig {
   const states = hass?.states ?? {}, reg = hass?.entities ?? {};
@@ -15,7 +36,7 @@ export function normalizeCamera(hass: Hass | undefined, input: CameraConfig): Re
   if (!prefix && candidates.length === 1) prefix = candidates[0].slice(7, -8);
   // Without registry data, infer Tapo only if the matching privacy entity actually exists.
   if (!prefix && match && states[`switch.${match[1]}_privacy`] && (!device || reg[`switch.${match[1]}_privacy`]?.device_id === device)) prefix = match[1];
-  const events = input.events ?? same.filter(id => id.startsWith('binary_sensor.') && /motion|person|people|human|pet|animal|vehicle/.test(`${id} ${states[id]?.attributes.device_class ?? ''}`));
+  const events = input.events ?? same.filter(id => id.startsWith('binary_sensor.') && (protectEvent(hass!, id) ?? /motion|person|people|human|pet|animal|vehicle/.test(`${id} ${states[id]?.attributes.device_class ?? ''}`)));
   return { ...input, entity, prefix, name: input.name || deviceInfo?.name_by_user || deviceInfo?.name || undefined, events: events.length ? events : undefined };
 }
 

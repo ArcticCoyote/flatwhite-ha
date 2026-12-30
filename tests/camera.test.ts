@@ -127,6 +127,30 @@ describe('Camera helpers', () => {
     expect(onOption(ent('select.x', 'low', detectOpts) as any, 'high')).toBe('low');
     expect(onOption(ent('select.x', 'off', detectOpts) as any, 'bogus')).toBe('normal');
   });
+  test('Protect settings do not trigger alerts on either camera, live events stay local', () => {
+    const hass:any = {states:{}, entities:{}};
+    for (const device_id of ['front','back']) {
+      const add = (id:string, key:string, state:string) => {
+        hass.entities[id]={platform:'unifiprotect',device_id,translation_key:key};
+        hass.states[id]=ent(id,state);
+      };
+      add('camera.'+device_id,'','idle');
+      for(const type of ['person','animal','vehicle']) {
+        add('binary_sensor.'+device_id+'_detections_'+type,'detections_'+type,'on');
+        add('binary_sensor.'+device_id+'_event_'+type,type+'_detected','off');
+      }
+    }
+    const front=normalizeCamera(hass,{entity:'camera.front'});
+    const back=normalizeCamera(hass,{entity:'camera.back'});
+    expect(cameraEvents(hass,front)).toBe('');
+    expect(cameraEvents(hass,back)).toBe('');
+    hass.states['binary_sensor.front_event_person'].state='on';
+    expect(cameraEvents(hass,front)).toBe('Person');
+    expect(cameraEvents(hass,back)).toBe('');
+    hass.states['binary_sensor.front_event_person'].state='off';
+    expect(cameraEvents(hass,front)).toBe('');
+    expect(cameraEvents(hass,{events:['binary_sensor.front_detections_vehicle']})).toBe('');
+  });
   test('what is happening, in words', () => {
     const { hass } = tapoHass({ 'binary_sensor.garden_person_detection': 'on', 'binary_sensor.garden_motion': 'on' });
     expect(cameraEvents(hass, discover(hass).camera)).toBe('Person');
