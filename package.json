@@ -1,6 +1,7 @@
 {
   "name": "flatwhite-ha",
-  "version": "1.5.2",
+  "version": "1.5.3",
+  "private": true,
   "description": "Flatwhite: a Liquid Glass dashboard for Home Assistant.",
   "keywords": [
     "home-assistant",
@@ -10,11 +11,11 @@
     "dashboard",
     "liquid-glass"
   ],
-  "homepage": "https://github.com/flatwhiteflow/flatwhite-ha#readme",
-  "bugs": "https://github.com/flatwhiteflow/flatwhite-ha/issues",
+  "homepage": "https://github.com/ArcticCoyote/flatwhite-ha#readme",
+  "bugs": "https://github.com/ArcticCoyote/flatwhite-ha/issues",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/flatwhiteflow/flatwhite-ha.git"
+    "url": "git+https://github.com/ArcticCoyote/flatwhite-ha.git"
   },
   "license": "MIT",
   "type": "module",

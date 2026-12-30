@@ -1,3 +1,7 @@
+# Flatwhite UniFi
+
+Fork of [Flatwhite](https://github.com/flatwhiteflow/flatwhite-ha) with UniFi Network support. Keep your dashboard YAML. Remove the original HACS installation and any manual Flatwhite resource before installing this fork. Both versions use the same card names.
+
 <p align="center">
   <img src="docs/banner.webp" alt="Flatwhite: a calm, Liquid Glass dashboard for Home Assistant" width="100%" />
 </p>
@@ -10,11 +14,11 @@
 </p>
 
 <p align="center">
-  <a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/flatwhiteflow/flatwhite-ha?style=flat&label=release&labelColor=3a2f27&color=b9814a" alt="Latest release"></a>
+  <a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/ArcticCoyote/flatwhite-ha?style=flat&label=release&labelColor=3a2f27&color=b9814a" alt="Latest release"></a>
   <a href="https://www.npmjs.com/package/flatwhite-ha"><img src="https://img.shields.io/npm/v/flatwhite-ha?style=flat&label=npm&labelColor=3a2f27&color=b9814a" alt="flatwhite-ha on npm"></a>
-  <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=flatwhiteflow&repository=flatwhite-ha&category=plugin"><img src="https://img.shields.io/badge/HACS-custom-8a7564?style=flat&labelColor=3a2f27" alt="HACS custom repository"></a>
+  <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=ArcticCoyote&repository=flatwhite-ha&category=plugin"><img src="https://img.shields.io/badge/HACS-custom-8a7564?style=flat&labelColor=3a2f27" alt="HACS custom repository"></a>
   <a href="https://www.home-assistant.io"><img src="https://img.shields.io/badge/Home%20Assistant-dashboard-8a7564?style=flat&logo=homeassistant&logoColor=white&labelColor=3a2f27" alt="Home Assistant dashboard"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/flatwhiteflow/flatwhite-ha?style=flat&labelColor=3a2f27&color=8a7564" alt="MIT license"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/ArcticCoyote/flatwhite-ha?style=flat&labelColor=3a2f27&color=8a7564" alt="MIT license"></a>
   <a href="https://buymeacoffee.com/flatwhiteflow"><img src="https://img.shields.io/badge/buy%20me%20a-flat%20white-e8c48a?style=flat&logo=buymeacoffee&logoColor=white&labelColor=3a2f27" alt="Buy me a flat white"></a>
 </p>
 
@@ -109,9 +113,9 @@ The French and Dutch translations cover the shared labels, controls and status m
 
 ### With HACS (recommended)
 
-[![Open your Home Assistant instance and open Flatwhite inside HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=flatwhiteflow&repository=flatwhite-ha&category=plugin)
+[![Open your Home Assistant instance and open Flatwhite inside HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=ArcticCoyote&repository=flatwhite-ha&category=plugin)
 
-1. Click the button above, or in HACS open **⋮ → Custom repositories**, add `https://github.com/flatwhiteflow/flatwhite-ha` with type **Dashboard**, and search for Flatwhite.
+1. Click the button above, or in HACS open **⋮ → Custom repositories**, add `https://github.com/ArcticCoyote/flatwhite-ha` with type **Dashboard**, and search for Flatwhite UniFi.
 2. Click **Download**. HACS adds the dashboard resource for you.
 3. Create a new dashboard (**Settings → Dashboards → Add dashboard → New dashboard from scratch**), open it, choose **⋮ → Edit dashboard → ⋮ → Raw configuration editor**, and paste:
 
