@@ -112,6 +112,7 @@ export interface CustomiseView {
   overviewHidden: CardKey[];
   /** Lights and speakers left out. */
   hiddenEntities: string[];
+  cameras?: {entity?: string; name?: string}[];
   /** Whether the overview Lights card is grouped by room. */
   lightsGrouping?: 'room';
   /** Which room page shows an appliance: what's chosen now and where Flatwhite found it, as `placementState` gives. */
@@ -242,6 +243,27 @@ function editCards(main: HTMLElement, view: CustomiseView) {
     box.append(bar);
     if (key === 'lights') box.append(lightsGroupingToggle(view, `${sel} .lights-grouping`));
     if ((APPLIANCE_KEYS as CardKey[]).includes(key)) box.append(roomMenu(key as ApplianceKey, name, view, `${sel} select`));
+    if (key === 'camera' && view.cameras?.length) {
+      const list = el('div', 'camera-choices');
+      list.dataset.noDrag = '';
+      for (const {entity, name} of view.cameras) {
+        if (!entity?.startsWith('camera.')) continue;
+        const field = el('label', 'camera-choice');
+        const input = el('input');
+        input.type = 'checkbox';
+        input.dataset.id = entity;
+        input.checked = !view.hiddenEntities.includes(entity);
+        input.addEventListener('change', () => view.edit([
+          {kind:'hide', list:'entities', id:entity, hidden:!input.checked},
+        ], `${sel} .camera-choice input[data-id="${CSS.escape(entity)}"]`));
+        const title = name || view.hass?.states[entity]?.attributes.friendly_name || entity;
+        const text = el('span', '', title);
+        if (title !== entity) text.append(el('small', '', entity));
+        field.append(input, text);
+        list.append(field);
+      }
+      box.append(list);
+    }
     covers.push([card, box]);
     return box;
   });

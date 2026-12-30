@@ -110,6 +110,10 @@ window.flatwhiteSetLanguage('auto') // Follow Home Assistant, then the browser
 
 The French and Dutch translations cover the shared labels, controls and status messages. Some card-specific text may still be in English.
 
+## Camera selection
+
+In **Customise**, uncheck individual cameras on the Camera card and select **Done**. This also hides their activity alerts and room views. Reopen Customise to restore them, even if all cameras are hidden. The eye in the header controls the entire overview card.
+
 ## Install
 
 ### With HACS (recommended)
@@ -313,7 +317,7 @@ customise:                     # what Customise writes; you can also write it by
   overview:
     order: [energy, weather, rooms, lights]   # card keys; cards not listed follow in their usual order
     hidden: [tesla]                           # hidden from the overview, still on its room page
-  hidden_entities: [light.christmas_tree, media_player.kitchen_speaker]   # lights and speakers left out
+  hidden_entities: [light.christmas_tree, media_player.kitchen_speaker, camera.mower]   # hidden across rooms and overview
 daily: https://example.com     # optional: a site serving latest.webp + history.json for the TV screen
 # tv_caption: Two of a Kind    # optional: caption under the daily picture; "" (or false) hides it.
                                # Left out, the caption is the picture's own title from history.json

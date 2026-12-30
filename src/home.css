@@ -628,3 +628,12 @@ main > :has(+ .dock) { margin-bottom: 30px; }
 
 .card-room input[type=checkbox] { width:20px; height:20px; margin:6px; accent-color:var(--primary); }
 .card-grouping { min-height:44px; }
+
+.camera-choices {
+  overflow-y: auto; overscroll-behavior: contain; border-radius: 18px; padding: 4px 12px;
+  background: var(--glass-strong); backdrop-filter: blur(30px) saturate(160%); cursor: default;
+}
+.camera-choice { display: flex; align-items: center; gap: 10px; min-height: 46px; cursor: pointer; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.camera-choice + .camera-choice { border-top: 1px solid var(--rim-low); }
+.camera-choice input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--primary); }
+.camera-choice small { display: block; color: var(--muted); font-weight: 400; }

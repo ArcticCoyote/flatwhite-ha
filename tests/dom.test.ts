@@ -279,6 +279,44 @@ describe('Home card: an identical update changes no DOM node', async () => {
     expect(calls[1]).toEqual(['cover','close_cover',{entity_id:['cover.west']}]);
     expect(calls).toHaveLength(2);
   });
+  test('camera choices persist per entity and remain editable when all are hidden', async () => {
+    const { FlatwhiteCameraCard } = await import('../src/camera');
+    define(FlatwhiteCameraCard);
+    const card = mount<any>(FlatwhiteHomeCard);
+    const camera = ['front','garden','mower'].map(name=>({entity:'camera.'+name,name}));
+    const base = {...config,type:'custom:flatwhite-home-card',camera};
+    let saved = base;
+    const hass = makeHass();
+    hass.user.is_admin = true;
+    for(const c of camera) hass.states[c.entity]=ent(c.entity,'idle');
+    card.setConfig(base);
+    document.body.append(card);
+    card.hass={...hass,callWS:async (msg:any)=>{
+      if(msg.type==='lovelace/config')return {views:[{cards:[saved]}]};
+      if(msg.type==='lovelace/config/save')saved=msg.config.views[0].cards[0];
+      return [];
+    }};
+    await settle();
+    const root=card.shadowRoot;
+    const choice=(name:string)=>root.querySelector('.camera-choice input[data-id="camera.'+name+'"]');
+    card.enterCustomise();
+    expect(root.querySelectorAll('.camera-choice')).toHaveLength(3);
+    choice('mower').click();
+    await card.leaveCustomise(true);
+    expect(saved.customise.hidden_entities).toEqual(['camera.mower']);
+    expect(card.roomCameras()).toEqual(expect.arrayContaining([expect.objectContaining({entity:'camera.front'})]));
+    expect(card.roomCameras()).toHaveLength(2);
+    card.enterCustomise();
+    expect(choice('mower').checked).toBe(false);
+    choice('front').click();
+    choice('garden').click();
+    await card.leaveCustomise(true);
+    expect(card.roomCameras()).toHaveLength(0);
+    card.enterCustomise();
+    choice('garden').click();
+    await card.leaveCustomise(true);
+    expect(card.roomCameras().map(c=>c.entity)).toEqual(['camera.garden']);
+  });
   test('overview', async () => {
     const { card, hass, root } = await setup();
     expect(root.querySelectorAll('.room-row').length).toBe(2);
