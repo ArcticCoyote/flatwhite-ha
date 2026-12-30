@@ -134,7 +134,11 @@ export class EnergyFlow {
       if (sources.discharge.length) rows.push(['Battery discharged', energy(result.discharge)]);
       if (sources.charge.length) rows.push(['Battery charged', energy(result.charge)]);
       rows.push(['Self-sufficiency (estimated)', result.sufficiency === undefined ? 'Not available' : `${Math.round(result.sufficiency)}%`]);
-      for (const device of result.devices) {
+      // Rank the selected period only for display. Keep missing readings last.
+      const topConsumers = [...result.devices]
+        .sort((a, b) => (b.value ?? -Infinity) - (a.value ?? -Infinity))
+        .slice(0, 6);
+      for (const device of topConsumers) {
         const name = device.name === device.statistic
           ? hass.states[device.statistic]?.attributes.friendly_name || device.name
           : device.name;

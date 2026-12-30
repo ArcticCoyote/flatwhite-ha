@@ -25,7 +25,7 @@ function fixture() {
     connection: { connected: true }, locale: { language: 'en-IE' }, callService: async () => {},
     callWS: async (req: any) => { requests.push(req); if (reject) throw Error('Statistics offline'); return Object.fromEntries(req.statistic_ids.map((id: string) => [id, Array.from({ length: 24 }, (_, i) => ({ start: day + i * 3600000, change: (values[id] || 0) / 24 }))])); },
   };
-  return { hass, requests, day, fail(value: boolean) { reject = value; } };
+  return { hass, requests, day, values, fail(value: boolean) { reject = value; } };
 }
 const config = () => ({ ...settings(), flow: { solar: 'sensor.sun', battery: 'sensor.pack', charger: 'sensor.wallbox' } });
 const settle = () => new Promise(resolve => setTimeout(resolve, 10));
@@ -218,6 +218,22 @@ describe('Electricity source DOM', () => {
     card.hass = {...hass}; await settle();
     expect(label('solar')).toBeUndefined();
     expect(label('solarBattery')).toBeUndefined();
+  });
+  test('only shows the six largest of 30 consumers and preserves the home total', async () => {
+    const {hass, values} = fixture();
+    const cfg = settings();
+    cfg.sources.devices = Array.from({length:30}, (_, i) => {
+      const statistic = 'sensor.load_' + i;
+      values[statistic] = i / 100;
+      return {statistic, name:'Load ' + i};
+    });
+    const card = document.createElement('flatwhite-energy-card') as any;
+    card.setConfig(cfg); document.body.append(card); card.hass = hass; await settle();
+    const totals = card.shadowRoot.querySelector('.flow-totals');
+    const names = [...totals.querySelectorAll('dt')].map(e => e.textContent);
+    expect(names.filter(name => name.startsWith('Load '))).toEqual(
+      ['Load 29', 'Load 28', 'Load 27', 'Load 26', 'Load 25', 'Load 24']);
+    expect(totals.querySelector('dd').textContent).toBe('6 kWh');
   });
   test('shows history without a live diagram and uses friendly names only for unnamed devices', async () => {
     const {hass} = fixture();
