@@ -178,6 +178,21 @@ export class FlatwhiteCameraCard extends HTMLElement {
       void this.call('privacy', 'switch', on ? 'turn_off' : 'turn_on', { entity_id: this.eid('switch', 'privacy') });
     });
     head.append(titles, this.nodes.privacy);
+    if (this.hasAttribute('preview')) {
+      const expand = el('button', 'camera-expand');
+      expand.type = 'button';
+      const glyph = icon('mdi:arrow-expand');
+      expand.append(glyph);
+      const sync = () => {
+        const expanded = this.hasAttribute('expanded');
+        setAttr(expand, 'aria-expanded', String(expanded));
+        setAttr(expand, 'aria-label', expanded ? 'Collapse camera' : 'Expand camera');
+        setAttr(glyph, 'icon', expanded ? 'mdi:arrow-collapse' : 'mdi:arrow-expand');
+      };
+      expand.addEventListener('click', () => { this.toggleAttribute('expanded'); sync(); });
+      sync();
+      head.append(expand);
+    }
 
     const view = el('div', 'view');
     view.addEventListener('click', (ev) => { if (ev.target === view || (ev.target as HTMLElement).classList.contains('snapshot')) moreInfo(this, this.config.entity); });
@@ -260,6 +275,7 @@ export class FlatwhiteCameraCard extends HTMLElement {
     this.config.cameras!.forEach((config, index) => {
       const child = document.createElement(this.localName) as FlatwhiteCameraCard;
       child.streamEnabled = this.config.layout === 'grid' || index === this.selected;
+      child.toggleAttribute('preview', this.hasAttribute('compact'));
       child.setConfig(config); child.id = `camera-panel-${index}`;
       this.childrenCards.push(child);
       if (this.config.layout !== 'grid') {

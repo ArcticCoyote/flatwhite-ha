@@ -258,7 +258,7 @@ async function functional(name, options) {
   const home = page.locator('flatwhite-home-card');
   const fleet = home.locator('flatwhite-tesla-card').first();
   const car = home.locator('flatwhite-tesla-card[role="tabpanel"]:visible');
-  const camera = home.locator('flatwhite-camera-card');
+  const camera = home.locator('flatwhite-camera-card').first();
   await text(car.locator('h2'), 'Family car');
   await text(car.locator('.level'), '72');
   assert.equal(await car.locator('.car img').getAttribute('data-photo'), '/local/stellantis_vehicles/vr4.png');
@@ -349,6 +349,7 @@ async function functional(name, options) {
   await camera.locator('.snapshot').waitFor({ state: 'visible' });
   await poll(() => camera.locator('.snapshot').evaluate(img => img.complete && img.naturalWidth > 0), Boolean, 'Camera placeholder loads');
   await screenshot(camera, `${name}-camera`);
+  await camera.locator('.camera-expand').click();
   await clear(page);
   await camera.getByRole('button', { name: 'Pan left', exact: true }).click();
   await camera.locator('select').selectOption('Shed');
@@ -485,6 +486,10 @@ async function feedbackScenario(name, options) {
   await page.clock.setFixedTime(new Date('2026-12-06T12:00:00Z'));
   await page.goto(`${server.url}/?extra=1&multiCamera=1&energy=1&today=1${bundleQuery}`);
   const home=page.locator('flatwhite-home-card'),group=home.locator('flatwhite-camera-card').first();
+  await reveal(page,group);
+  await count(group.getByRole('tab'),0);
+  await count(group.locator('[preview]'),2);
+  await configure(page,{camera:[{prefix:'garden'},{entity:'camera.driveway_hd_stream'}],camera_layout:'tabs'});
   await reveal(page,group);
   const garden=group.locator('flatwhite-camera-card[data-camera-entity="camera.garden_hd_stream"]');
   const driveway=group.locator('flatwhite-camera-card[data-camera-entity="camera.driveway_hd_stream"]');

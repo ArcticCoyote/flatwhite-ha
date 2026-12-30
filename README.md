@@ -386,14 +386,14 @@ A wallbox explicitly assigned to a car is reserved for it; assigning the same se
 
 ### Multiple cameras
 
-All discovered camera devices appear in tabs, with horizontal swipes over the live view to switch. Only the visible camera streams. To select cameras explicitly, use a list; choose `camera_layout: grid` to display them together, with each stream paused offscreen:
+The overview shows compact camera previews side by side. Expand a preview for controls. Room pages keep tabs by default. Use `camera_layout: tabs` for tabs everywhere or `camera_layout: grid` for a grid in rooms too.
 
 ```yaml
 camera:
   - entity: camera.garden_hd_stream
   - prefix: driveway
     room: garage  # optional room/HA area ID override
-camera_layout: grid  # omit for tabs
+camera_layout: grid  # optional
 ```
 
 A single `{ entity: ... }`, `{ prefix: ... }` or `{ entity: ..., prefix: ... }` remains supported. Tapo controls and the device name are inferred from Home Assistant’s entity/device registry when available. Generic cameras keep a live view. The overview includes every configured camera. Each room page shows only its cameras, using the entity area first, then the device area. Set a per-camera `room` to override that assignment, or `room: none` to keep it on the overview only. A legacy `placement.camera` override still moves cameras together unless a camera has its own `room`. Overview and room tab selections are remembered independently. Printer and vacuum cameras stay with their respective cards.

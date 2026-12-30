@@ -119,3 +119,25 @@ select {
 .camera-panels { min-width: 0; }
 .camera-tabs .camera-panels { touch-action: pan-y; }
 .camera-grid .camera-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; }
+
+:host([compact]) .camera-panels {
+  grid-template-columns: var(--preview-columns);
+  gap: var(--preview-gap);
+}
+:host([expanded]) { grid-column: 1 / -1; }
+.camera-expand {
+  flex: none; display: grid; place-items: center; border: 0; border-radius: 50%;
+  width: 34px; height: 34px; background: var(--well); color: var(--fg);
+}
+:host([preview]:not([expanded])) .camera {
+  grid-template-areas: "head" "view"; grid-template-rows: auto 1fr;
+  height: 226px; padding: 10px; gap: 8px; border-radius: 30px;
+}
+:host([preview]:not([expanded])) :is(.controls,.privacy,.error) { display: none; }
+:host([preview]:not([expanded])) header { gap: 4px; padding-left: 4px; }
+:host([preview]:not([expanded])) :is(h2,.status) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:host([preview]:not([expanded])) h2 { font-size: 15px; }
+:host([preview]:not([expanded])) .status { font-size: 12px; margin-top: 2px; }
+:host([preview]:not([expanded])) .view { aspect-ratio: auto; min-height: 0; }
+:host([preview]:not([expanded])) .veil { padding: 4px; font-size: 12px; gap: 4px; }
+:host([preview]:not([expanded])) .snapshot { object-fit: contain; }

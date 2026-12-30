@@ -65,8 +65,9 @@ describe('camera feedback through the Home card', () => {
   for (const shorthand of [{ prefix: 'garden' }, { entity: 'camera.garden_hd_stream' }]) {
     test(`resolves ${Object.keys(shorthand)[0]}-only configuration into the right title, stream and controls`, async () => {
       const { root, hass, calls } = fixture({ discover: false, camera: shorthand });
-      const card = camera(root);
+      const card = leaves(camera(root))[0];
       expect(card).not.toBeNull();
+      const expand = card.shadowRoot.querySelector('.camera-expand'); expand.click(); expect(card.hasAttribute('expanded')).toBe(true);
       card.visible = true; card.hass = hass;
       expect(card.shadowRoot.querySelector('h2').textContent).toBe('Garden camera');
       expect(card.shadowRoot.querySelector('ha-camera-stream').stateObj.entity_id).toBe('camera.garden_hd_stream');
@@ -77,7 +78,7 @@ describe('camera feedback through the Home card', () => {
   }
 
   test('discovers one HD stream per device and switches between two isolated camera tabs', async () => {
-    const { card: home, root, hass, calls } = fixture();
+    const { card: home, root, hass, calls } = fixture({camera_layout:'tabs'});
     await settle();
     const group = camera(root);
     const children = leaves(group);
@@ -130,7 +131,7 @@ describe('camera feedback through the Home card', () => {
   });
 
   test('overview retains all cameras and its selection while each room shows only its cameras', async () => {
-    const {root,card,hass}=fixture({camera:[{prefix:'porch'},{prefix:'garden'}]});await settle();
+    const {root,card,hass}=fixture({camera_layout:'tabs',camera:[{prefix:'porch'},{prefix:'garden'}]});await settle();
     camera(root).shadowRoot.querySelectorAll('[role=tab]')[1].click();
     expect(camera(root).activeConfig.entity).toBe('camera.garden_hd_stream');
     openRoom(root,'Porch');expect(camera(root).activeConfig.entity).toBe('camera.porch_hd_stream');
@@ -168,8 +169,8 @@ describe('camera feedback through the Home card', () => {
     openRoom(root,'Kitchen');expect(camera(root).activeConfig.entity).toBe('camera.porch_hd_stream');
   });
 
-  test('an explicit camera array renders both streams in grid layout with individual controls', async () => {
-    const { root, hass, calls } = fixture({ discover: false, camera: [{ prefix: 'garden' }, { entity: 'camera.porch_hd_stream' }], camera_layout: 'grid' });
+  test('the default overview renders both streams in grid layout with individual controls', async () => {
+    const { root, hass, calls } = fixture({ discover: false, camera: [{ prefix: 'garden' }, { entity: 'camera.porch_hd_stream' }] });
     const group = camera(root);
     expect(group.shadowRoot.querySelector('.camera-grid')).not.toBeNull();
     expect(group.shadowRoot.querySelector('[role=tablist]')).toBeNull();

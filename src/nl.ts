@@ -10,6 +10,7 @@ export const extraDutch: Record<string, string> = {
   'Could not load the calendar.': 'Kan de agenda niet laden.',
   'Some calendars could not be loaded.': 'Sommige agenda’s konden niet worden geladen.',
   'Covers': 'Zonwering',
+  'Expand camera': 'Camera vergroten', 'Collapse camera': 'Camera verkleinen',
   'Open all shutters': 'Alle rolluiken openen', 'Close all shutters': 'Alle rolluiken sluiten', 'All up': 'Alles omhoog',
   'All down': 'Alles neer',
   'Open': 'Open',
