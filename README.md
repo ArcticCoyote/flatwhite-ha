@@ -60,7 +60,7 @@ Flatwhite is the opposite trade:
 **Around the house**
 - **Happening now**: live capsules that only appear when something is going on: lights on, music playing, a wash running, the car charging, a print running, a door left open.
 - **Weather**: now, the next hours, and the week as temperature-range bars on one shared scale.
-- **Rooms**: every room with what's happening there. Tap to open it, or switch all its lights at once.
+- **Rooms**: every room with what's happening there. Tap to open it, or switch all its lights at once. The shutter button closes open shutters, blinds and shades in that room, or opens them when closed. It skips groups and unavailable devices.
 - **Lights**: a glass tile per light that glows when it's on, with a capsule brightness slider and an optional door sensor (for wardrobes and cupboards).
 - **Covers**: a tile per blind, screen or shutter with open, stop, close and a position slider, and all up / all down in the heading.
 - **Doors and gates**: the same tile for garage doors, gates and motorised doors, in a section of their own.

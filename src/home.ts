@@ -13,7 +13,7 @@ import {FlatwhiteDishwasherCard} from './dishwasher';
 import {FlatwhitePrinterCard} from './printer';
 import {FlatwhiteNetworkCard,type NetworkConfig} from './network';
 import {ClimateControls,ClimateSection,climateStatus,degrees,roomTemperature,type Climate} from './climate';
-import {CoversSection,coverStatus,isEntrance,type Cover,type SendCover} from './covers';
+import {CoversSection,canMove,coverPosition,coverStatus,isEntrance,type Cover,type SendCover} from './covers';
 import {CalendarFeed,CalendarSection,type Calendar} from './calendar';
 import {WasteSection,type Waste} from './waste';
 import {el,icon,button,moreInfo,readable,connected,loadPrefs,savePrefs,fillRanges,syncRange,throttle,setChildren,setText,setAttr,type Hass,type Entity} from './types';
@@ -36,7 +36,7 @@ interface LightTile {element:HTMLElement;config:Light;state:HTMLElement;toggle:H
 /** Home Assistant's card editor and edit-mode wrappers: a card inside one is a preview, not the dashboard. */
 const EDITOR_HOSTS=new Set(['hui-card-preview','hui-dialog-edit-card','hui-card-element-editor','hui-card-options','hui-card-edit-mode']);
 export class FlatwhiteHomeCard extends HTMLElement {
-  private root=this.attachShadow({mode:'open'});/** Puts the page back if it jumps right after a tap and a card change while nobody is touching it (seen on iOS). */private scrollGuard=new ScrollGuard(()=>!!this.root.querySelector('.dragging'));private config:HomeConfig={};private userConfig:HomeConfig={};private data?:Hass;private room='home';private allRooms:Room[]=[];private areaRooms:Room[]=[];private prefs=loadPrefs('flatwhite-home');private nodes:Record<string,HTMLElement>={};private lightTiles:LightTile[]=[];private groupToggles:{id:string;toggle:HTMLButtonElement}[]=[];private navs:{button:HTMLButtonElement;id:string;count:HTMLElement}[]=[];private coffee?:FlatwhiteCoffeeCard;private tesla?:FlatwhiteTeslaCard;private vacuumCard?:FlatwhiteVacuumCard;private printerCard?:FlatwhitePrinterCard;private networkCard?:FlatwhiteNetworkCard;private energyCard?:FlatwhiteEnergyCard;private cameraCard?:FlatwhiteCameraCard;private tvCard?:FlatwhiteTvCard;private dishCard?:FlatwhiteDishwasherCard;private climateSection?:ClimateSection;private coverSections:CoversSection[]=[];private calendarSection?:CalendarSection;private wasteSection?:WasteSection;private calendarFeed=new CalendarFeed(()=>{if(this.calendarSection&&this.data)this.calendarSection.data=this.data;});private selectedMedia='';private selectedCar='';private selectedCameras:Record<string,string>={};private mediaSelect?:HTMLSelectElement;private pending=new Set<string>();private mediaNodes:Record<string,HTMLElement>={};private glanceNodes:{id:string;state:HTMLElement;detail:HTMLElement;kind:string}[]=[];private swatches:{id:string;button:HTMLButtonElement}[]=[];private lighting?:Lighting;private weatherCard?:FlatwhiteWeatherCard;private roomRows:{id:string;row:HTMLElement;detail:HTMLElement;count:HTMLElement;toggle:HTMLButtonElement}[]=[];private speakerButtons:{entity:string;button:HTMLButtonElement}[]=[];private actSig='';private armedAll=0;private shownRoom='';private pillFrom?:{left:number;width:number};private litBefore=new Map<string,boolean>();private clock?:ReturnType<typeof setInterval>;private revision='';private session?:CustomiseSession;/** Whether this card has looked for a session left open before Home Assistant rebuilt it. */private restoreChecked=false;private inPreview=false;private inEditMode=false;/** Placement found by discovery (rooms that exist only), before the YAML's `placement:`. */private foundPlacement:HomeConfig['placement']={};
+  private root=this.attachShadow({mode:'open'});/** Puts the page back if it jumps right after a tap and a card change while nobody is touching it (seen on iOS). */private scrollGuard=new ScrollGuard(()=>!!this.root.querySelector('.dragging'));private config:HomeConfig={};private userConfig:HomeConfig={};private data?:Hass;private room='home';private allRooms:Room[]=[];private areaRooms:Room[]=[];private prefs=loadPrefs('flatwhite-home');private nodes:Record<string,HTMLElement>={};private lightTiles:LightTile[]=[];private groupToggles:{id:string;toggle:HTMLButtonElement}[]=[];private navs:{button:HTMLButtonElement;id:string;count:HTMLElement}[]=[];private coffee?:FlatwhiteCoffeeCard;private tesla?:FlatwhiteTeslaCard;private vacuumCard?:FlatwhiteVacuumCard;private printerCard?:FlatwhitePrinterCard;private networkCard?:FlatwhiteNetworkCard;private energyCard?:FlatwhiteEnergyCard;private cameraCard?:FlatwhiteCameraCard;private tvCard?:FlatwhiteTvCard;private dishCard?:FlatwhiteDishwasherCard;private climateSection?:ClimateSection;private coverSections:CoversSection[]=[];private calendarSection?:CalendarSection;private wasteSection?:WasteSection;private calendarFeed=new CalendarFeed(()=>{if(this.calendarSection&&this.data)this.calendarSection.data=this.data;});private selectedMedia='';private selectedCar='';private selectedCameras:Record<string,string>={};private mediaSelect?:HTMLSelectElement;private pending=new Set<string>();private mediaNodes:Record<string,HTMLElement>={};private glanceNodes:{id:string;state:HTMLElement;detail:HTMLElement;kind:string}[]=[];private swatches:{id:string;button:HTMLButtonElement}[]=[];private lighting?:Lighting;private weatherCard?:FlatwhiteWeatherCard;private roomRows:{id:string;row:HTMLElement;detail:HTMLElement;count:HTMLElement;toggle:HTMLButtonElement;shutters:HTMLButtonElement;name:string}[]=[];private speakerButtons:{entity:string;button:HTMLButtonElement}[]=[];private actSig='';private armedAll=0;private shownRoom='';private pillFrom?:{left:number;width:number};private litBefore=new Map<string,boolean>();private clock?:ReturnType<typeof setInterval>;private revision='';private session?:CustomiseSession;/** Whether this card has looked for a session left open before Home Assistant rebuilt it. */private restoreChecked=false;private inPreview=false;private inEditMode=false;/** Placement found by discovery (rooms that exist only), before the YAML's `placement:`. */private foundPlacement:HomeConfig['placement']={};
   private climateControls = new ClimateControls(
     () => this.data,
     () => { if(this.climateSection && this.data) this.climateSection.data = this.data; },
@@ -192,7 +192,8 @@ export class FlatwhiteHomeCard extends HTMLElement {
       if(!prev.has(a.key)&&prev.size+list.length>0&&!this.reducedEffects()&&!matchMedia('(prefers-reduced-motion: reduce)').matches)item.animate([{opacity:0,transform:'scale(.82)',filter:'blur(6px)'},{opacity:1,transform:'none',filter:'blur(0)'}],{duration:520,easing:'cubic-bezier(.3,1.35,.5,1)'});return item;}));host.hidden=!list.length;}
   /** Rooms overview: each room's lights and what is happening there; tap to open, switch its lights in one tap. */
   private buildRooms(){const card=el('article','rooms-card');const head=el('div','rooms-head');head.append(el('h2','','Rooms'));this.nodes.roomsSummary=el('span','rooms-summary');head.append(this.nodes.roomsSummary);card.append(head);const list=el('div','rooms-list');
-    (this.config.rooms||[]).forEach((r,i)=>{const row=el('div','room-row');row.style.setProperty('--room',ROOM_TINTS[i%ROOM_TINTS.length]);const open=el('button','room-open');open.type='button';bindTranslation(open,`Open ${r.name}`,'aria-label');const tile=el('span','room-icon');tile.append(icon(r.icon));const text=el('span','room-text');const detail=el('span','room-detail');text.append(el('span','room-name',r.name),detail);open.append(tile,text);open.addEventListener('click',()=>{this.room=r.id;this.build();this.update();this.scrollGuard.ownScroll(()=>window.scrollTo({top:0,behavior:'smooth'}));});const count=el('span','room-lights');const toggle=button(`Switch ${r.name} lights`,'mdi:lightbulb-group-outline',()=>void this.toggleRoom(r.id),'room-toggle');row.append(open,count,toggle);list.append(row);this.roomRows.push({id:r.id,row,detail,count,toggle});});
+    (this.config.rooms||[]).forEach((r,i)=>{const row=el('div','room-row');row.style.setProperty('--room',ROOM_TINTS[i%ROOM_TINTS.length]);const open=el('button','room-open');open.type='button';bindTranslation(open,`Open ${r.name}`,'aria-label');const tile=el('span','room-icon');tile.append(icon(r.icon));const text=el('span','room-text');const detail=el('span','room-detail');text.append(el('span','room-name',r.name),detail);open.append(tile,text);open.addEventListener('click',()=>{this.room=r.id;this.build();this.update();this.scrollGuard.ownScroll(()=>window.scrollTo({top:0,behavior:'smooth'}));});const count=el('span','room-lights');const toggle=button(`Switch ${r.name} lights`,'mdi:lightbulb-group-outline',()=>void this.toggleRoom(r.id),'room-toggle');const shutters=button('Covers','mdi:window-shutter',()=>void this.toggleShutters(r.id),'room-toggle room-shutters');
+      row.append(open,shutters,count,toggle);list.append(row);this.roomRows.push({id:r.id,row,detail,count,toggle,shutters,name:r.name});});
     card.append(list);return card;}
   private roomActivity(id:string){const out:string[]=[];const st=(e?:string)=>e?this.entity(e)?.state:undefined;
     for(const m of this.config.media||[]){if(m.room!==id)continue;const s=st(m.entity);if(s==='playing')out.push(`${m.name.replace(/^Living room /,'')} playing`);else if(/tv/i.test(m.entity)&&s&&!['off','unavailable','unknown','standby'].includes(s))out.push('TV on');}
@@ -204,9 +205,45 @@ export class FlatwhiteHomeCard extends HTMLElement {
     if(id===this.place('vacuum')){const v=st(this.config.vacuum);if(v&&['cleaning','returning','paused','error'].includes(v))out.push(v==='cleaning'?'Vacuum cleaning':v==='returning'?'Vacuum heading home':v==='paused'?'Vacuum paused':'Vacuum needs help');}
     if(id===this.place('tesla')&&hasCar(this.config.tesla)&&this.data){const car=carGlance(this.data,this.carConfig());if(car.charging)out.push(`${this.carConfig()?.name||'Car'} charging`);}
     return out;}
+  private roomShutters(id:string){
+    const covers=(this.config.covers||[]).filter(c=>c.room===id&&!c.entrance);
+    const entities=covers.map(c=>this.entity(c.entity)).filter((e):e is NonNullable<typeof e>=>{
+      if(!e||isEntrance(e.entity_id,this.data?.states))return false;
+      // A group can span several rooms. Only target individual room entities.
+      return !Array.isArray(e.attributes.entity_id)&&['shutter','blind','shade'].includes(e.attributes.device_class);
+    });
+    const ready=entities.filter(e=>e.state==='open'||e.state==='closed');
+    const close=ready.some(e=>(coverPosition(e)??(e.state==='open'?100:0))>0);
+    const service=close?'close_cover':'open_cover';
+    const moving=entities.some(e=>e.state==='opening'||e.state==='closing');
+    const ids=moving?[]:ready.filter(e=>canMove(e,service)).map(e=>e.entity_id);
+    return {visible:entities.length>0,close,service,ids} as const;
+  }
+  private pendingShutters=new Set<string>();
+  private async toggleShutters(id:string){
+    const {service,ids}=this.roomShutters(id);
+    if(!ids.length||this.pendingShutters.has(id)||!connected(this.data))return;
+    this.pendingShutters.add(id);
+    this.renderRooms();
+    try{await this.moveCovers(service,ids);}
+    finally{this.pendingShutters.delete(id);this.renderRooms();}
+  }
+  private renderShutters(id:string,name:string,b:HTMLButtonElement){
+    const {visible,close,ids}=this.roomShutters(id);
+    if(b.hidden===visible)b.hidden=!visible;
+    if(!visible)return;
+    const label=t(close?'Close all shutters':'Open all shutters')+' · '+name;
+    bindTranslation(b,label,'title');bindTranslation(b,label,'aria-label');
+    b.classList.toggle('on',close);
+    const glyph=close?'mdi:window-shutter-open':'mdi:window-shutter';
+    if(b.firstElementChild?.getAttribute('icon')!==glyph)b.firstElementChild?.setAttribute('icon',glyph);
+    const disabled=!ids.length||!connected(this.data)||this.pendingShutters.has(id);
+    if(b.disabled!==disabled)b.disabled=disabled;
+  }
   private async toggleRoom(id:string){const ls=(this.config.lights||[]).filter(l=>l.room===id&&validState(this.entity(l.entity)?.state));if(!ls.length||!connected(this.data))return;const anyOn=ls.some(l=>this.entity(l.entity)?.state==='on');const target=ls.filter(l=>(this.entity(l.entity)?.state==='on')===anyOn);this.nodes.error.hidden=true;for(const l of target)this.intend(l.entity,anyOn?'off':'on');this.update();await Promise.all(target.map(l=>this.send(l.entity,anyOn?'turn_off':'turn_on')));}
   private renderRooms(){if(!this.roomRows.length)return;let roomsOn=0;for(const r of this.roomRows){const ls=(this.config.lights||[]).filter(l=>l.room===r.id);const on=ls.filter(l=>this.entity(l.entity)?.state==='on');const acts=this.roomActivity(r.id);if(on.length||acts.length)roomsOn++;r.row.classList.toggle('lit',on.length>0);r.row.classList.toggle('busy',acts.length>0);setText(r.count,on.length?String(on.length):'');bindTranslation(r.count,`${on.length} of ${ls.length} lights on`,'aria-label');r.count.hidden=!on.length;
       const parts=[...acts];const temp=this.roomTemp(r.id);if(on.length)parts.unshift(on.length===ls.length&&ls.length>1?'All lights on':`${on.length} ${on.length===1?'light':'lights'} on`);setText(r.detail,[temp,parts.join(' · ')||(ls.length?`${ls.length} ${ls.length===1?'light':'lights'}, all off`:'Quiet')].filter(Boolean).join(' · '));
+      this.renderShutters(r.id,r.name,r.shutters);
       r.toggle.hidden=!ls.length;r.toggle.classList.toggle('on',on.length>0);r.toggle.setAttribute('aria-pressed',String(on.length>0));{const label=on.length?`Turn off ${ls.length===1?'the light':'all lights'} in ${r.id.replace(/_/g,' ')}`:`Turn on ${ls.length===1?'the light':'all lights'} in ${r.id.replace(/_/g,' ')}`;bindTranslation(r.toggle,label,'aria-label');bindTranslation(r.toggle,label,'title');}r.toggle.disabled=!connected(this.data);}for(const g of this.groupToggles){const ls=(this.config.lights||[]).filter(l=>l.room===g.id);const on=ls.some(l=>this.entity(l.entity)?.state==='on');const name=[...(this.config.rooms||[]),...this.allRooms].find(r=>r.id===g.id)?.name||g.id;g.toggle.classList.toggle('on',on);g.toggle.setAttribute('aria-pressed',String(on));setAttr(g.toggle,'aria-label',`Turn ${on?'off':'on'} ${ls.length===1?'the light':'all lights'} in ${name}`);g.toggle.title=g.toggle.getAttribute('aria-label')!;g.toggle.disabled=!connected(this.data);}
     if(this.nodes.roomsSummary)setText(this.nodes.roomsSummary,roomsOn?`${roomsOn} active`:'All quiet');}
   private buildMedia(){const card=el('article','media-card');const head=el('div','media-head');head.append(el('h2','','Listening'));card.append(head);

@@ -246,6 +246,39 @@ describe('Home card: an identical update changes no DOM node', async () => {
     return { card, hass, root: card.shadowRoot as ShadowRoot };
   };
 
+  test('room shutters move together without touching lights, entrances or other rooms', async () => {
+    const card = mount<any>(FlatwhiteHomeCard);
+    const hass = makeHass();
+    const calls: unknown[] = [];
+    hass.callService = async (...args: unknown[]) => { calls.push(args); };
+    const covers = ['west','east','garage','offline','other'].map(name=>({
+      name, entity:'cover.'+name, room:name==='other'?'living':'kitchen',
+    }));
+    for(const c of covers) hass.states[c.entity]=ent(c.entity,c.name==='offline'?'unavailable':'closed',{
+      device_class:c.name==='garage'?'garage':'shutter',supported_features:3,
+    });
+    card.setConfig({...config,covers});
+    document.body.append(card);
+    card.hass=hass;
+    await settle();
+    const row=card.shadowRoot.querySelector('.room-row');
+    const control=row.querySelector('.room-shutters');
+    expect(control.hidden).toBe(false);
+    expect(control.textContent).toBe('');
+    expect(row.querySelectorAll('.room-lights')).toHaveLength(1);
+    control.click();
+    await settle();
+    expect(calls).toEqual([['cover','open_cover',{entity_id:['cover.west','cover.east']}]]);
+    hass.states['cover.west'].state='opening';
+    card.hass=again(hass);
+    expect(control.disabled).toBe(true);
+    hass.states['cover.west'].state='open';
+    card.hass=again(hass);
+    control.click();
+    await settle();
+    expect(calls[1]).toEqual(['cover','close_cover',{entity_id:['cover.west']}]);
+    expect(calls).toHaveLength(2);
+  });
   test('overview', async () => {
     const { card, hass, root } = await setup();
     expect(root.querySelectorAll('.room-row').length).toBe(2);
