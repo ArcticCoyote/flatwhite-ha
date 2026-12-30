@@ -110,6 +110,17 @@ window.flatwhiteSetLanguage('auto') // Follow Home Assistant, then the browser
 
 The French and Dutch translations cover the shared labels, controls and status messages. Some card-specific text may still be in English.
 
+## Greeting summary
+
+The French overview summary averages temperature sensors in Séjour or Salon and on upper floors (positive level or Étage). Rooms without readings use measured climate temperatures. Presence uses zone.home and person states. Missing information is omitted. To specify sources, add these optional keys to the home card with your own entity IDs.
+
+```yaml
+home_summary:
+  living: [sensor.sejour_temperature, sensor.salon_temperature]
+  upstairs: [sensor.chambre_temperature, sensor.palier_temperature]
+  occupancy: binary_sensor.maison_occupee
+```
+
 ## Camera selection
 
 In **Customise**, uncheck individual cameras on the Camera card and select **Done**. This also hides their activity alerts and room views. Reopen Customise to restore them, even if all cameras are hidden. The eye in the header controls the entire overview card.
