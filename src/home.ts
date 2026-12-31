@@ -182,8 +182,38 @@ export class FlatwhiteHomeCard extends HTMLElement {
     });
   }
   /** Live activities: one glass capsule per thing that is happening right now. */
+  private shutterConfirmation?:{targets:string;until:number};
+  private openShutters(){
+    return this.shutters().filter(e=>e.state==='open' && (coverPosition(e)??100)>0);
+  }
+  private closeAllShutters(){
+    if(!connected(this.data))return;
+    const ids=this.openShutters().filter(e=>canMove(e,'close_cover')).map(e=>e.entity_id);
+    if(!ids.length)return;
+    const targets=JSON.stringify(ids);
+    const confirm=this.shutterConfirmation;
+    if(confirm && confirm.targets===targets && Date.now()<confirm.until){
+      this.shutterConfirmation=undefined;
+      void this.moveCovers('close_cover',ids);
+    }else{
+      this.shutterConfirmation={targets,until:Date.now()+4000};
+      setTimeout(()=>this.renderActivities(),4100);
+    }
+    this.renderActivities();
+  }
   private activities(){type Act={key:string;tone:string;icon?:string;image?:string;title:string;detail:string;target?:string;control?:{glyph:string;label:string;run:()=>void}};const list:Act[]=[];const carWallbox=this.data?wallboxReading(this.data,this.carConfig()):undefined;const st=(id?:string)=>id?this.entity(id)?.state:undefined;
     const lights=(this.config.lights||[]).filter(l=>st(l.entity)==='on');if(lights.length){const armed=Date.now()-this.armedAll<4000;list.push({key:'lights',tone:'amber',icon:'mdi:lightbulb-on',title:`${lights.length} ${lights.length===1?'light':'lights'} on`,detail:armed?'Tap again to turn all off':lights.map(l=>l.name).slice(0,2).join(', ')+(lights.length>2?` +${lights.length-2}`:''),control:{glyph:armed?'mdi:check':'mdi:power',label:armed?'Confirm: turn all lights off':'Turn all lights off',run:()=>{if(Date.now()-this.armedAll>4000){this.armedAll=Date.now();this.actSig='';this.update();setTimeout(()=>{this.actSig='';this.update();},4100);return;}this.armedAll=0;for(const l of lights)void this.run(l.entity,()=>this.data!.callService(l.entity.split('.')[0],'turn_off',{entity_id:l.entity}));}}});}
+    const shutters=this.openShutters();
+    const targets=shutters.filter(e=>canMove(e,'close_cover')).map(e=>e.entity_id);
+    if(!connected(this.data)||this.shutterConfirmation?.targets!==JSON.stringify(targets))this.shutterConfirmation=undefined;
+    if(shutters.length){
+      const armed=Date.now()<(this.shutterConfirmation?.until??0);
+      const names=shutters.slice(0,2).map(e=>this.config.covers?.find(c=>c.entity===e.entity_id)?.name||e.attributes.friendly_name||e.entity_id);
+      list.push({key:'shutters',tone:'blue',icon:'mdi:window-shutter-open',target:'.covers-section',
+        title:`${shutters.length} ${shutters.length===1?'shutter':'shutters'} open`,
+        detail:armed?'Tap again to close all shutters':names.join(', ')+(shutters.length>2?` +${shutters.length-2}`:''),
+        control:targets.length&&connected(this.data)?{glyph:armed?'mdi:check':'mdi:window-shutter',label:armed?'Tap again to close all shutters':'Close all shutters',run:()=>this.closeAllShutters()}:undefined});
+    }
     for(const m of this.config.media||[]){const e=this.entity(m.entity);if(e?.state!=='playing'||/tv/i.test(m.entity))continue;list.push({key:'media-'+m.entity,tone:'media',image:e.attributes.entity_picture,icon:'mdi:music',title:e.attributes.media_title||'Playing',detail:[e.attributes.media_artist,m.name].filter(Boolean).join(' · '),target:'.media-card',control:{glyph:'mdi:pause',label:`Pause ${m.name}`,run:()=>void this.run(m.entity,()=>this.data!.callService('media_player','media_pause',{entity_id:m.entity}))}});break;}
     const tv=this.tvEntity();const tvs=this.entity(tv);if(tvs&&!['off','unavailable','unknown','standby'].includes(tvs.state))list.push({key:'tv',tone:'indigo',icon:'mdi:television',title:'TV on',detail:tvs.attributes.media_title||tvs.attributes.source||'',target:'flatwhite-tv-card'});
     const dish=this.dishPrefix();if(dish){const op=st(`sensor.${dish}_operation_state`);const fin=new Date(st(`sensor.${dish}_program_finish_time`)||'');const pr=Number(st(`sensor.${dish}_program_progress`));if(op==='run'||op==='pause'||op==='delayedstart'){const mins=Number.isNaN(fin.getTime())?NaN:Math.max(0,Math.round((fin.getTime()-Date.now())/60000));list.push({key:'dish',tone:'blue',icon:'mdi:dishwasher',title:op==='pause'?'Dishwasher paused':op==='delayedstart'?'Dishwasher starts later':Number.isNaN(mins)?'Dishwasher running':`${mins>=60?`${Math.floor(mins/60)}h ${mins%60}m`:`${mins} min`} left`,detail:['Dishwasher',Number.isFinite(pr)?`${Math.round(pr)}%`:''].filter(Boolean).join(' · '),target:'flatwhite-dishwasher-card'});}else if(op==='finished')list.push({key:'dish',tone:'blue',icon:'mdi:dishwasher',title:'Dishwasher finished',detail:'Ready to unload',target:'flatwhite-dishwasher-card'});}
@@ -212,13 +242,16 @@ export class FlatwhiteHomeCard extends HTMLElement {
     if(id===this.place('vacuum')){const v=st(this.config.vacuum);if(v&&['cleaning','returning','paused','error'].includes(v))out.push(v==='cleaning'?'Vacuum cleaning':v==='returning'?'Vacuum heading home':v==='paused'?'Vacuum paused':'Vacuum needs help');}
     if(id===this.place('tesla')&&hasCar(this.config.tesla)&&this.data){const car=carGlance(this.data,this.carConfig());if(car.charging)out.push(`${this.carConfig()?.name||'Car'} charging`);}
     return out;}
-  private roomShutters(id:string){
-    const covers=(this.config.covers||[]).filter(c=>c.room===id&&!c.entrance);
-    const entities=covers.map(c=>this.entity(c.entity)).filter((e):e is NonNullable<typeof e>=>{
+  private shutters(id?:string){
+    const covers=(this.config.covers||[]).filter(c=>(id===undefined||c.room===id)&&!c.entrance);
+    return covers.map(c=>this.entity(c.entity)).filter((e):e is NonNullable<typeof e>=>{
       if(!e||isEntrance(e.entity_id,this.data?.states))return false;
       // A group can span several rooms. Only target individual room entities.
       return !Array.isArray(e.attributes.entity_id)&&['shutter','blind','shade'].includes(e.attributes.device_class);
     });
+  }
+  private roomShutters(id:string){
+    const entities=this.shutters(id);
     const ready=entities.filter(e=>e.state==='open'||e.state==='closed');
     const close=ready.some(e=>(coverPosition(e)??(e.state==='open'?100:0))>0);
     const service=close?'close_cover':'open_cover';

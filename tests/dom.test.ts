@@ -246,6 +246,35 @@ describe('Home card: an identical update changes no DOM node', async () => {
     return { card, hass, root: card.shadowRoot as ShadowRoot };
   };
 
+  test('overview shutters count partial openings and confirm a single safe close across rooms', async () => {
+    const card = mount<any>(FlatwhiteHomeCard);
+    const hass = makeHass();
+    const calls: unknown[] = [];
+    hass.callService = async (...args: unknown[]) => { calls.push(args); };
+    const covers = ['west','east','garage','offline','closed','group'].map(name=>({
+      name, entity:'cover.'+name, room:name==='east'?'living':'kitchen',
+    }));
+    for(const c of covers) hass.states[c.entity]=ent(c.entity,c.name==='offline'?'unavailable':c.name==='closed'?'closed':'open',{
+      device_class:c.name==='garage'?'garage':'shutter',supported_features:3,
+      current_position:c.name==='east'?35:undefined,entity_id:c.name==='group'?['cover.garage']:undefined,
+    });
+    card.setConfig({...config,covers});
+    document.body.append(card);
+    card.hass=hass;
+    await settle();
+    const pill=()=>card.shadowRoot.querySelector('.activity[data-key="shutters"]');
+    expect(pill().textContent).toContain('2 shutters open');
+    pill().querySelector('.activity-control').click();
+    expect(calls).toHaveLength(0);
+    pill().querySelector('.activity-control').click();
+    expect(calls).toEqual([['cover','close_cover',{entity_id:['cover.west','cover.east']}]]);
+    hass.states['cover.west'].state='closed';
+    card.hass=again(hass);
+    expect(pill().textContent).toContain('1 shutter open');
+    hass.states['cover.east'].state='closed';
+    card.hass=again(hass);
+    expect(pill()).toBeNull();
+  });
   test('room shutters move together without touching lights, entrances or other rooms', async () => {
     const card = mount<any>(FlatwhiteHomeCard);
     const hass = makeHass();

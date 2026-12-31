@@ -141,6 +141,7 @@ export const extraDutch: Record<string, string> = {
   'Now': 'Nu',
   'Current album artwork': 'Huidige albumhoes',
   'lights on': 'verlichting aan',
+  'Tap again to close all shutters': 'Tik opnieuw om alle rolluiken te sluiten',
   'Tap again to turn all off': 'Tik opnieuw om alles uit te zetten',
   'Tap rooms on the map to clean just those': 'Tik op de kamers op de kaart om alleen die kamers te reinigen',
   'No readings yet. Meters that report through ESB Networks arrive a day or two late, so check back tomorrow.': 'Nog geen meetgegevens. Meters die gegevens via ESB Networks doorgeven, lopen een dag of twee achter. Kijk morgen opnieuw.',
@@ -510,6 +511,7 @@ const combinedPatterns: typeof patterns = [
 const patterns: [RegExp, (...parts: string[]) => string][] = [
   [/^Good (morning|afternoon|evening)(, .+)?\.$/, (_, period, name) => `${({morning:'Goedemorgen',afternoon:'Goedemiddag',evening:'Goedenavond'} as Record<string,string>)[period]}${name || ''}.`],
   [/^(\d+) (?:light is|lights are) on$/, (_, n) => `${n} ${n === '1' ? 'lamp brandt' : 'lampen branden'}`],
+  [/^(\d+) shutters? open$/, (_, n) => `${n} ${n === '1' ? 'rolluik open' : 'rolluiken open'}`],
   [/^(\d+) (?:light|lights) on$/, (_, n) => `${n} ${n === '1' ? 'lamp aan' : 'lampen aan'}`],
   [/^(\d+) (?:light|lights), all off$/, (_, n) => `${n} ${n === '1' ? 'lamp' : 'lampen'}, alles uit`],
   [/^(\d+) of (\d+) lights on$/, (_, a, b) => `${a} van ${b} lampen aan`],

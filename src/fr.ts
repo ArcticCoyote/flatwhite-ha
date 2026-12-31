@@ -6,6 +6,7 @@ export const extraFrench: Record<string, string> = {
   'Open all shutters': 'Ouvrir tous les volets', 'Close all shutters': 'Fermer tous les volets', 'All up': 'Tout ouvrir', 'All down': 'Tout fermer', 'Open': 'Ouvert', 'Closed': 'Fermé', 'Opening': 'Ouverture', 'Closing': 'Fermeture', 'Doors and gates': 'Portes et portails',
   'Powered off': 'Hors tension', 'Returning': 'Retour à la base', 'Stopped': 'Arrêté',
   'Now': 'Maintenant', 'Current album artwork': 'Pochette de l’album en cours',
+  'Tap again to close all shutters': 'Touchez à nouveau pour fermer tous les volets',
   'lights on': 'lumières allumées', 'Tap again to turn all off': 'Touchez à nouveau pour tout éteindre',
   'Tap rooms on the map to clean just those': 'Touchez les pièces sur la carte pour nettoyer uniquement celles-ci',
   'No readings yet. Meters that report through ESB Networks arrive a day or two late, so check back tomorrow.': 'Aucune mesure pour le moment. Les compteurs transmis par ESB Networks ont un ou deux jours de retard. Revenez demain.',
@@ -121,6 +122,7 @@ export const extraFrench: Record<string, string> = {
 const patterns: [RegExp, (...parts: string[]) => string][] = [
   [/^Good (morning|afternoon|evening)(, .+)?\.$/, (_, period, name) => `${({morning:'Bonjour',afternoon:'Bon après-midi',evening:'Bonsoir'} as Record<string,string>)[period]}${name || ''}.`],
   [/^(\d+) (?:light is|lights are) on$/, (_, n) => `${n} ${n === '1' ? 'lumière allumée' : 'lumières allumées'}`],
+  [/^(\d+) shutters? open$/, (_, n) => `${n} ${n === '1' ? 'volet ouvert' : 'volets ouverts'}`],
   [/^(\d+) (?:light|lights) on$/, (_, n) => `${n} ${n === '1' ? 'lumière allumée' : 'lumières allumées'}`],
   [/^(\d+) (?:light|lights), all off$/, (_, n) => `${n} ${n === '1' ? 'lumière' : 'lumières'}, tout est éteint`],
   [/^(\d+) of (\d+) lights on$/, (_, a, b) => `${a} lumières allumées sur ${b}`],
