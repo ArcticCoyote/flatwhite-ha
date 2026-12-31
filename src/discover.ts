@@ -111,7 +111,17 @@ function run(hass:Hass,exclude:Set<string>,car?:CarSelection,options:DiscoverOpt
 
   // Speakers and TVs in an area.
   const media:Media[]=[];
-  for(const id of ids){if(!id.startsWith('media_player.')||!visible(id)||onCamera(id))continue;const room=areaOf(id);if(!room)continue;media.push({entity:id,name:shortName(id,room),room});}
+  for(const id of ids){
+    if(!id.startsWith('media_player.')||!visible(id)||onCamera(id))continue;
+    const room=areaOf(id);
+    const integration=platform(id);
+    // HEOS can register separately from the receiver. Keep unassigned players
+    // on the overview only, and never reintroduce an excluded area.
+    if(!room&&(integration!=='heos'||reg[id]?.area_id||device(id)?.area_id))continue;
+    const label=integration==='heos'?'HEOS':integration==='denonavr'?'Denon':'';
+    const name=shortName(id,room);
+    media.push({entity:id,name:label&&!name.toLowerCase().includes(label.toLowerCase())?label+' · '+name:name,room:room??''});
+  }
   if(media.length)out.media=media;
 
   // Air conditioners and heat pumps in an area.
