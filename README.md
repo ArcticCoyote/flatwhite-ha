@@ -110,6 +110,10 @@ window.flatwhiteSetLanguage('auto') // Follow Home Assistant, then the browser
 
 The French and Dutch translations cover the shared labels, controls and status messages. Some card-specific text may still be in English.
 
+## Climate icons
+
+Choose an icon in Home Assistant to override automatic detection, for example `mdi:heating-coil` for underfloor heating. An explicit `icon` in a Flatwhite climate entry takes priority. Flatwhite uses names, model and airflow controls when available, with a thermostat icon for ambiguous devices. This only changes the tile icon.
+
 ## Greeting summary
 
 The French overview summary averages temperature sensors in Séjour or Salon and on upper floors (positive level or Étage). Rooms without readings use measured climate temperatures. Presence uses zone.home and person states. Missing information is omitted. To specify sources, add these optional keys to the home card with your own entity IDs.

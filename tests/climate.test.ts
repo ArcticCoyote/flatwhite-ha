@@ -5,12 +5,26 @@ import type {Entity,Hass} from '../src/types';
 // discover loads the card classes, which extend HTMLElement, so the DOM has to exist first.
 GlobalRegistrator.register({url:'http://localhost/'});
 afterAll(()=>GlobalRegistrator.unregister());
-const {climateStatus,hvacMode,roomTemperature,stepTarget,tileMode}=await import('../src/climate');
+const {climateIcon,climateStatus,hvacMode,roomTemperature,stepTarget,tileMode}=await import('../src/climate');
 const {discover}=await import('../src/discover');
 
 const ac=(state:string,attributes:Record<string,any>={}):Entity=>({entity_id:'climate.bedroom',state,attributes:{hvac_modes:['off','heat','cool','heat_cool'],min_temp:16,max_temp:30,target_temp_step:0.5,...attributes}});
 
 describe('climate tile', () => {
+  test('distinguishes floor heating from air conditioning without assuming heat/cool means AC', () => {
+    const entity = 'climate.zone';
+    const cfg = {entity, name:'Zone', room:'home'};
+    const hass:Hass = {states:{[entity]:ac('heat')}, callService:async()=>{}};
+    expect(climateIcon(cfg,hass)).toBe('mdi:thermostat');
+    hass.states[entity].attributes.fan_modes=['auto','low'];
+    expect(climateIcon(cfg,hass)).toBe('mdi:air-conditioner');
+    hass.states[entity].attributes.friendly_name='PAC air/eau réversible';
+    expect(climateIcon(cfg,hass)).toBe('mdi:heat-pump');
+    expect(climateIcon({...cfg,name:'Plancher chauffant'},hass)).toBe('mdi:heating-coil');
+    hass.states[entity].attributes.icon='mdi:radiator';
+    expect(climateIcon(cfg,hass)).toBe('mdi:radiator');
+    expect(climateIcon({...cfg,icon:'mdi:heating-coil'},hass)).toBe('mdi:heating-coil');
+  });
   test('offers Auto as heat_cool when the device has no auto mode', () => {
     expect(hvacMode(ac('off'),'auto')).toBe('heat_cool');
     expect(hvacMode(ac('off',{hvac_modes:['off','auto']}),'auto')).toBe('auto');

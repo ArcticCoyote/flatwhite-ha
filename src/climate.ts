@@ -2,6 +2,27 @@ import {el,button,moreInfo,connected,setText,setAttr,type Hass,type Entity} from
 
 /** An air conditioner or heat pump (`climate.*`) and the room it is in. */
 export interface Climate {entity:string;name:string;room:string;icon?:string;}
+
+/** Heat/cool alone is ambiguous: reversible hydronic systems support both. */
+export function climateIcon(config: Climate, hass: Hass): string {
+  const entry = hass.entities?.[config.entity];
+  const attrs = hass.states[config.entity]?.attributes ?? {};
+  const explicit = config.icon || entry?.icon || attrs.icon;
+  if (explicit) return explicit;
+
+  const device = hass.devices?.[entry?.device_id];
+  const text = [config.entity, config.name, attrs.friendly_name, device?.name_by_user, device?.name, device?.model]
+    .join(' ').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ');
+  if (/\b(plancher chauffant|chauffage (?:au |par le )?sol|underfloor|floor heating|radiant floor|vloerverwarming|fussbodenheizung)\b/.test(text)) return 'mdi:heating-coil';
+  if (/\b(air (?:eau|to water|water)|hydronic|hydraulique|lucht water)\b/.test(text)) return 'mdi:heat-pump';
+  if (/\b(radiateur|radiator)\b/.test(text)) return 'mdi:radiator';
+  const modes: string[] = attrs.hvac_modes ?? [];
+  if (/\b(air air|air to air|airco|air conditioner|clim|climatisation|climatiseur|ac)\b/.test(text)
+    || attrs.fan_modes?.length || attrs.swing_modes?.length || modes.includes('fan_only') || modes.includes('dry')) return 'mdi:air-conditioner';
+  if (/\b(pac|pompe a chaleur|heat pump)\b/.test(text)) return 'mdi:heat-pump';
+  return 'mdi:thermostat';
+}
+
 /** The modes a tile offers, when the device supports them. `auto` also matches Home Assistant's `heat_cool`. */
 const MODES:[string,string,string][]=[['heat','Heat','mdi:fire'],['cool','Cool','mdi:snowflake'],['auto','Auto','mdi:thermostat-auto']];
 const valid=(s?:string)=>!!s&&s!=='unknown'&&s!=='unavailable';
@@ -177,7 +198,7 @@ export class ClimateSection {
       card.dataset.name = name;
       card.classList.toggle('left-out', opts.hidden.has(entity));
       const top = el('div', 'tile-top');
-      const toggle = button(`Turn ${name} on`, config.icon || 'mdi:air-conditioner', () => controls.power(entity), 'power-toggle');
+      const toggle = button(`Turn ${name} on`, config.icon || 'mdi:thermostat', () => controls.power(entity), 'power-toggle');
       const state = el('div', 'device-state');
       top.append(toggle, state);
       const label = el('button', 'device-name', name);
@@ -222,6 +243,7 @@ export class ClimateSection {
   set data(hass: Hass) {
     for (const tile of this.tiles) {
       const entity = hass.states[tile.config.entity];
+      setAttr(tile.toggle.firstElementChild!, 'icon', climateIcon(tile.config, hass));
       const online = connected(hass) && valid(entity?.state);
       const on = online && entity?.state !== 'off';
       const mode = tileMode(entity?.state);
