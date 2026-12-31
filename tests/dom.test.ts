@@ -526,6 +526,23 @@ describe('Appliance cards: an identical update changes no DOM node', async () =>
     return domChanges(root, () => { card.hass = again(hass); });
   };
 
+  test('projection shows only current media artwork and clears stale thumbnails', async () => {
+    const { FlatwhiteTvCard } = await import('../src/tv');
+    const card = mount<any>(FlatwhiteTvCard);
+    const entity = 'media_player.apple_tv', projection_cover = 'cover.screen';
+    card.setConfig({entity, projection_cover});
+    document.body.append(card);
+    const show = (state: string, entity_picture?: string) => {
+      card.hass = {states: Object.fromEntries([ent(entity, state, {entity_picture}), ent(projection_cover, 'closed')])};
+      return card.shadowRoot.querySelector('.projector .screen .art').getAttribute('src');
+    };
+    expect(show('playing', '/a.jpg')).toBe('/a.jpg');
+    expect(show('paused', '/b.jpg')).toBe('/b.jpg');
+    expect(show('playing')).toBeNull();
+    expect(show('idle', '/b.jpg')).toBeNull();
+    card.remove();
+  });
+
   test('projection follows the cover independently of TV power and supports inverted motors', async () => {
     const { FlatwhiteTvCard } = await import('../src/tv');
     const card = mount<any>(FlatwhiteTvCard);

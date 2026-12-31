@@ -93,9 +93,11 @@ h2 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -.02em; }
 .projector { width: min(94%, 420px); aspect-ratio: 16 / 9; margin: 16px 0 8px; }
 .projector .screen {
   inset: 0; background: radial-gradient(ellipse at center, #fff, #e1e3e5);
+  box-sizing: border-box; border: 7px solid #101012; border-top-width: 10px; border-radius: 0;
   clip-path: inset(0 0 calc(100% - var(--depth, 0%)) 0);
   transition: clip-path .75s ease;
 }
+.projector .art { object-fit: contain; }
 .projector .cassette, .projector .weight {
   position: absolute; z-index: 1;
   background: linear-gradient(#d5d8dc, #fff 24%, #b8bdc3 84%, #747b83);

@@ -208,6 +208,7 @@ export class FlatwhiteTvCard extends HTMLElement {
 
   /** Today's picture and its caption. Rechecked when the day changes. */
   private async loadDaily() {
+    if (this.nodes.projector) return;
     const day = new Date().toISOString().slice(0, 10);
     if (day === this.dailyDay) return;
     this.dailyDay = day;
@@ -326,6 +327,15 @@ export class FlatwhiteTvCard extends HTMLElement {
     const a = tv?.attributes ?? {};
 
     if (n.projector) {
+      const art = n.art as HTMLImageElement;
+      const picture = ['playing', 'paused', 'buffering'].includes(state) && a.entity_picture;
+      if (!picture) {
+        art.hidden = true;
+        if (art.hasAttribute('src')) art.removeAttribute('src');
+      } else if (art.getAttribute('src') !== picture) {
+        art.hidden = true;
+        art.src = picture;
+      }
       const info = this.screenInfo();
       if (n.projector.style.getPropertyValue('--depth') !== info.depth+'%') n.projector.style.setProperty('--depth', info.depth+'%');
       n.projector.hidden = info.state === 'Unavailable';
