@@ -1,4 +1,12 @@
 export const extraFrench: Record<string, string> = {
+  'Projection': 'Projection',
+  'Projection screen': 'Écran de projection',
+  'Screen up': 'Écran enroulé',
+  'Screen down': 'Écran déroulé',
+  'Lower screen': 'Dérouler l’écran',
+  'Raise screen': 'Enrouler l’écran',
+  'Lowering screen': 'Déroulement…',
+  'Raising screen': 'Enroulement…',
   'Waste': 'Déchets', 'No pickup dates known': 'Aucune date de collecte connue',
   'Calendar': 'Agenda', 'Loading events…': 'Chargement des événements…', 'Tomorrow': 'Demain', 'All day': 'Journée', 'Untitled event': 'Sans titre', 'Nothing left today': 'Plus rien aujourd’hui',
   'Could not load the calendar.': 'Impossible de charger l’agenda.', 'Some calendars could not be loaded.': 'Certains agendas n’ont pas pu être chargés.',

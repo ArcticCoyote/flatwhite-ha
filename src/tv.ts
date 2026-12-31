@@ -1,3 +1,4 @@
+import {isEntrance, coverPosition} from './covers';
 import { bindTranslation, t as translate, setLocale } from './i18n';
 import { el, icon, connected, emitError, fillRanges, setChildren, setText, syncRange, throttle, type Hass, type Entity } from './types';
 import css from './tv.css' with { type: 'text' };
@@ -12,6 +13,8 @@ export const DEFAULT_SCREEN = { left: 0.833, top: 1.689, width: 98.333, height: 
  * (optional `daily` site serving latest.webp + history.json), power, volume, mute, source and play / pause.
  */
 export interface TvConfig {
+  projection_cover?: string;
+  projection_inverted?: boolean;
   type?: string;
   entity: string;
   name?: string;
@@ -67,6 +70,11 @@ export class FlatwhiteTvCard extends HTMLElement {
 
   setConfig(config: TvConfig) {
     if (!config.entity?.startsWith('media_player.')) throw new Error(translate('Select the TV media player.'));
+    if (config.projection_cover && !/^cover\.[a-z0-9_]+$/.test(config.projection_cover)) throw new Error('projection_cover must be a cover.* entity');
+    if (config.projection_cover !== this.config.projection_cover) {
+      this.nodes = {};
+      this.dailyDay = '';
+    }
     this.config = { ...config };
     this.build();
     this.update();
@@ -114,22 +122,35 @@ export class FlatwhiteTvCard extends HTMLElement {
     bindTranslation(photo, '', 'alt');
     photo.hidden = true;
     const screen = el('div', 'screen');
-    const url = photoUrl('tv.webp');
-    const showPhoto = (on: boolean) => {
-      const box = this.config.screen ?? DEFAULT_SCREEN;
-      if (on && photo.getAttribute('src') !== url) photo.src = url;
-      if (!on) photo.removeAttribute('src');
-      photo.hidden = !on;
-      frame.classList.toggle('drawn', !on);
-      screen.style.left = on ? `${box.left}%` : '';
-      screen.style.top = on ? `${box.top}%` : '';
-      screen.style.width = on ? `${box.width}%` : '';
-      screen.style.height = on ? `${box.height}%` : '';
-    };
-    // Seen before: lay the photo out at once in its remembered shape, so it can't change the card's height.
-    const ratio = knownRatio(url);
-    if (ratio) { reserveBox(photo, ratio); showPhoto(true); }
-    void hasPhoto(url).then((ok) => { if (ok || ratio) showPhoto(ok); });
+    if (this.config.projection_cover) {
+      frame.className = 'frame projector';
+      this.nodes.projector = frame;
+      frame.append(el('div', 'cassette'), el('div', 'weight'));
+      const action = el('button', 'screen-action');
+      action.type = 'button';
+      action.addEventListener('click', () => void this.moveScreen());
+      this.nodes.screenAction = action;
+      this.nodes.screenState = el('span', 'screen-state');
+      this.nodes.screenState.setAttribute('aria-live', 'polite');
+      card.classList.add('projection');
+    } else {
+      const url = photoUrl('tv.webp');
+      const showPhoto = (on: boolean) => {
+        const box = this.config.screen ?? DEFAULT_SCREEN;
+        if (on && photo.getAttribute('src') !== url) photo.src = url;
+        if (!on) photo.removeAttribute('src');
+        photo.hidden = !on;
+        frame.classList.toggle('drawn', !on);
+        screen.style.left = on ? `${box.left}%` : '';
+        screen.style.top = on ? `${box.top}%` : '';
+        screen.style.width = on ? `${box.width}%` : '';
+        screen.style.height = on ? `${box.height}%` : '';
+      };
+      // Seen before: lay the photo out at once in its remembered shape, so it can't change the card's height.
+      const ratio = knownRatio(url);
+      if (ratio) { reserveBox(photo, ratio); showPhoto(true); }
+      void hasPhoto(url).then((ok) => { if (ok || ratio) showPhoto(ok); });
+    }
     const art = el('img', 'art');
     bindTranslation(art, '', 'alt');
     art.decoding = 'async';
@@ -144,6 +165,7 @@ export class FlatwhiteTvCard extends HTMLElement {
     (this.nodes.caption as HTMLAnchorElement).target = '_blank';
     (this.nodes.caption as HTMLAnchorElement).rel = 'noopener';
     set.append(this.nodes.caption);
+    if (this.nodes.projector) set.append(this.nodes.screenState, this.nodes.screenAction);
 
     const controls = el('div', 'controls');
     this.nodes.mute = el('button', 'round');
@@ -254,6 +276,46 @@ export class FlatwhiteTvCard extends HTMLElement {
     this.nodes.error.hidden = !message;
   }
 
+  private screenBusy = false;
+
+  private screenInfo() {
+    const id = this.config.projection_cover!;
+    const e = this.data?.states[id];
+    const inverted = !!this.config.projection_inverted;
+    const valid = e && ['open','closed','opening','closing'].includes(e.state)
+      && !isEntrance(id, this.data?.states) && !Array.isArray(e.attributes.entity_id);
+    const moving = valid && (e.state === 'opening' || e.state === 'closing');
+    const position = valid ? coverPosition(e) : undefined;
+    const down = valid && (e.state === 'closed' || e.state === 'closing') !== inverted;
+    const depth = position === undefined ? (down ? 100 : 0) : Math.max(0, Math.min(100, inverted ? position : 100-position));
+    const retract = depth > 0;
+    const service = moving ? 'stop_cover' : retract !== inverted ? 'open_cover' : 'close_cover';
+    const feature = moving ? 8 : service === 'open_cover' ? 1 : 2;
+    const enabled = !!valid && connected(this.data) && !this.screenBusy && !!(e.attributes.supported_features & feature);
+    return {id, depth, enabled, service,
+      state: !valid ? 'Unavailable' : moving ? (down ? 'Lowering screen' : 'Raising screen') :
+        depth === 0 ? 'Screen up' : depth === 100 ? 'Screen down' : depth + '%',
+      label: !valid ? 'Projection screen' : moving ? 'Stop' : retract ? 'Raise screen' : 'Lower screen'};
+  }
+
+  private async moveScreen() {
+    const {enabled, id, service} = this.screenInfo();
+    if (!enabled || !this.data) return;
+    this.screenBusy = true;
+    this.setError('');
+    this.update();
+    try {
+      await this.data.callService('cover', service, {entity_id:id});
+    } catch {
+      const message = translate('That control did not respond. Please try again.');
+      this.setError(message);
+      emitError(this, message);
+    } finally {
+      this.screenBusy = false;
+      this.update();
+    }
+  }
+
   private update() {
     if (!this.nodes.card || !this.data) return;
     void this.loadDaily();
@@ -263,7 +325,15 @@ export class FlatwhiteTvCard extends HTMLElement {
     const on = state !== 'off' && state !== 'unavailable' && state !== 'standby';
     const a = tv?.attributes ?? {};
 
-    setText(n.name, this.config.name || 'TV');
+    if (n.projector) {
+      const info = this.screenInfo();
+      if (n.projector.style.getPropertyValue('--depth') !== info.depth+'%') n.projector.style.setProperty('--depth', info.depth+'%');
+      n.projector.hidden = info.state === 'Unavailable';
+      setText(n.screenState, info.state);
+      setText(n.screenAction, info.label);
+      (n.screenAction as HTMLButtonElement).disabled = !info.enabled;
+    }
+    setText(n.name, this.config.name || (n.projector ? 'Projection' : 'TV'));
     const what = a.media_title || a.app_name || a.source;
     setText(n.status, on ? ['On', what].filter(Boolean).join(' · ') : state === 'unavailable' ? 'Unavailable' : 'Off');
     n.card.classList.toggle('on', on);

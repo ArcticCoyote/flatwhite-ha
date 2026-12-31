@@ -526,6 +526,43 @@ describe('Appliance cards: an identical update changes no DOM node', async () =>
     return domChanges(root, () => { card.hass = again(hass); });
   };
 
+  test('projection follows the cover independently of TV power and supports inverted motors', async () => {
+    const { FlatwhiteTvCard } = await import('../src/tv');
+    const card = mount<any>(FlatwhiteTvCard);
+    const entity = 'media_player.apple_tv', projection_cover = 'cover.screen';
+    const calls: unknown[] = [];
+    const show = (state:string, position?:number, features=11) => {
+      card.hass = {states:Object.fromEntries([ent(entity,'off'),ent(projection_cover,state,
+        {current_position:position,supported_features:features})]),callService:async (...args:unknown[])=>{calls.push(args);}};
+    };
+    card.setConfig({entity,projection_cover});
+    document.body.append(card);
+    const root = card.shadowRoot;
+    const action = () => root.querySelector('.screen-action');
+    const depth = () => root.querySelector('.projector').style.getPropertyValue('--depth');
+    show('open');
+    expect(depth()).toBe('0%');
+    expect(root.querySelector('.drawn')).toBeNull();
+    action().click(); await settle();
+    show('closing',65);
+    expect(depth()).toBe('35%');
+    action().click(); await settle();
+    show('closed');
+    expect(depth()).toBe('100%');
+    action().click(); await settle();
+    show('opening',40,3);
+    expect(action().disabled).toBe(true);
+    show('unavailable');
+    expect(action().disabled).toBe(true);
+    card.setConfig({entity,projection_cover,projection_inverted:true});
+    show('closed');
+    expect(depth()).toBe('0%');
+    action().click(); await settle();
+    expect(calls).toEqual(['close_cover','stop_cover','open_cover','open_cover'].map(service=>['cover',service,{entity_id:projection_cover}]));
+    card.setConfig({entity});
+    expect(root.querySelector('.projector')).toBeNull();
+    expect(root.querySelector('.frame')).not.toBeNull();
+  });
   test('TV', async () => {
     const { FlatwhiteTvCard } = await import('../src/tv');
     expect(await identical(FlatwhiteTvCard, { entity: 'media_player.tv' }, [

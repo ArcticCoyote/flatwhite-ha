@@ -110,6 +110,19 @@ window.flatwhiteSetLanguage('auto') // Follow Home Assistant, then the browser
 
 The French and Dutch translations cover the shared labels, controls and status messages. Some card-specific text may still be in English.
 
+## Projection screen
+
+Use an individual motorized screen with the Home dashboard. Replace both IDs with your own.
+
+```yaml
+type: custom:flatwhite-home-card
+tv: media_player.apple_tv
+projection_cover: cover.projection_screen
+projection_inverted: false
+```
+
+By default, open (100%) means rolled up and closed (0%) means lowered. Set `projection_inverted: true` if your motor works in reverse. The button stops a moving motor if supported. Home Assistant supplies the position and supported commands. The screen is separate from TV power and excluded from the Home card's shutter controls. For a standalone TV card use `entity` instead of `tv`. Omit `projection_cover` for the standard TV frame.
+
 ## Climate icons
 
 Choose an icon in Home Assistant to override automatic detection, for example `mdi:heating-coil` for underfloor heating. An explicit `icon` in a Flatwhite climate entry takes priority. Flatwhite uses names, model and airflow controls when available, with a thermostat icon for ambiguous devices. This only changes the tile icon.

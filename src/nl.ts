@@ -1,4 +1,12 @@
 export const extraDutch: Record<string, string> = {
+  'Projection': 'Projectie',
+  'Projection screen': 'Projectiescherm',
+  'Screen up': 'Scherm omhoog',
+  'Screen down': 'Scherm omlaag',
+  'Lower screen': 'Scherm laten zakken',
+  'Raise screen': 'Scherm ophalen',
+  'Lowering screen': 'Scherm zakt…',
+  'Raising screen': 'Scherm gaat omhoog…',
   'Waste': 'Afval',
   'No pickup dates known': 'Geen ophaaldata bekend',
   'Calendar': 'Agenda',
